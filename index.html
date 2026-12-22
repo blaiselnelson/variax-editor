@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Variax Editor</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Variax Editor</h1>
+        <p>Reads and backs up a Variax HD guitar. This version can't change anything stored on it.</p>
+      </header>
+      <p id="simulated" class="banner" hidden>Simulated guitar. None of this comes from a real instrument.</p>
+
+      <div class="actions">
+        <button id="connect" class="primary">Connect guitar</button>
+        <button id="backup" class="primary" hidden>Back up guitar</button>
+        <button id="cancel" hidden>Cancel</button>
+        <button id="disconnect" hidden>Disconnect</button>
+        <button id="open">Open a backup</button>
+        <button id="save-log" hidden>Save connection log</button>
+        <input id="file" type="file" accept=".json" hidden />
+      </div>
+      <p id="status" role="status"></p>
+      <progress id="progress" max="60" value="0" aria-label="Presets read" hidden></progress>
+
+      <section id="setup">
+        <h2>Before you connect</h2>
+        <ol>
+          <li>Quit Workbench HD, Line 6 Central and Line 6 Monkey. Only one program can use the interface.</li>
+          <li>Connect the guitar to the Variax USB Interface, and the interface to your computer.</li>
+          <li>Plug a 1/4" cable into the guitar's output jack. The guitar stays off without it.</li>
+          <li>Click Connect guitar and choose the Variax interface.</li>
+        </ol>
+      </section>
+
+      <section id="guitar" hidden>
+        <h2 id="guitar-name"></h2>
+        <p id="guitar-detail"></p>
+        <h3>Tuning knob</h3>
+        <table>
+          <thead><tr><th>Position</th><th>Name</th><th>Strings, low to high</th></tr></thead>
+          <tbody id="tunings"></tbody>
+        </table>
+      </section>
+
+      <section id="presets" hidden>
+        <h3>Stored presets</h3>
+        <table>
+          <thead><tr><th>Knob</th><th>Pickup</th><th>Name</th><th>Own tuning</th><th>Pitch shift</th></tr></thead>
+          <tbody id="preset-rows"></tbody>
+        </table>
+      </section>
+    </main>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+# Backups hold your own presets and copies of factory sounds: keep them out of git
+*.variax-backup.json
+variax-log-*.txt

@@ -1,0 +1,22 @@
+{
+  "name": "variax-editor",
+  "version": "0.1.0",
+  "description": "Open-source editor for Line 6 Variax HD guitars (read-only first version)",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/w3c-web-usb": "^1.0.14",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

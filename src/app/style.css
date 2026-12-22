@@ -1,0 +1,41 @@
+:root {
+  --bg: light-dark(#f7f6f3, #191a1c);
+  --panel: light-dark(#ffffff, #232528);
+  --text: light-dark(#1f2124, #e9e8e5);
+  --muted: light-dark(#5c6066, #a4a7ac);
+  --line: light-dark(#dddbd5, #383b40);
+  --accent: light-dark(#0f5c56, #6fc7bd);
+  --on-accent: light-dark(#ffffff, #10211f);
+  --bad: light-dark(#a3261c, #ff9d92);
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 52rem; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; }
+h2 { font-size: 1.25rem; margin: 0 0 0.25rem; }
+h3 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+header p, #guitar-detail { color: var(--muted); margin: 0.25rem 0 0; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1.25rem; margin-top: 1rem; }
+section > h3:first-child { margin-top: 0; }
+ol { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+li + li { margin-top: 0.35rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
+button { font: inherit; padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#status { min-height: 1.5em; margin: 1rem 0 0; }
+#status.error, .bad { color: var(--bad); }
+.banner { border: 1px dashed var(--muted); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 1rem 0 0; }
+progress { width: 100%; accent-color: var(--accent); }
+section:has(table) { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.875rem; }
+th, td { padding: 0.35rem 0.75rem 0.35rem 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+#preset-rows tr.bank:not(:first-child) td { border-top: 2px solid var(--line); }
