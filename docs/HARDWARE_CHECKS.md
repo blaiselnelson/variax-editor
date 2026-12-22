@@ -37,4 +37,6 @@ These only need a computer with Workbench HD installed.
 - Opening `WB2Base.ast` loads 24 bodies and 34 pickups.
 - Opening `FactoryPresets.bun`, which comes with Workbench HD, shows 60 presets
   with sensible names and settings.
+- In those presets, pickups named "Neck" appear in the neck place and "Bridge" in
+  the bridge place. The order is inferred, not documented.
 - A preset edited and saved here opens in Workbench HD with the same settings.

@@ -3,10 +3,12 @@
 An open-source editor for Line 6 Variax HD guitars: James Tyler Variax, Variax
 Standard and Shuriken. The goal is a full replacement for Workbench HD.
 
+![The editor, showing a guitar with its pickups, a row of bodies and knobs](docs/screenshot.png)
+
 It can:
 
 - identify the guitar and back up all 60 presets;
-- edit presets from a backup: name, volume, tone, pickups, string levels,
+- edit presets from a backup on a drawing of the guitar: name, volume, tone, pickups, string levels,
   tuning and pitch shift, and swap bodies and pickups between presets;
 - open, edit and save Workbench HD files (`.whd`, `.bnk` and `.bun`);
 - load all 24 bodies and 34 pickups from your own copy of Workbench HD, use
