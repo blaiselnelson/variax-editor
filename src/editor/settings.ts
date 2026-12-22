@@ -120,6 +120,16 @@ export function clamp(value: number, limits: Limits): number {
   return Math.min(limits.max, Math.max(limits.min, value));
 }
 
+/**
+ * Moves linked strings together, by as much as string `i` moves to reach `value`.
+ * Each stops at the limits, or with `keepShape` all stop when the first gets there.
+ */
+export function moveTogether(values: PerString, i: number, value: number, limits: Limits, keepShape = false): PerString {
+  let move = value - values[i]!;
+  if (keepShape) move = clamp(move, { ...limits, min: limits.min - Math.min(...values), max: limits.max - Math.max(...values) });
+  return values.map((v) => clamp(v + move, limits));
+}
+
 export function round(value: number, step: number): number {
   return Math.round(value / step) * step === 0 ? 0 : Number((Math.round(value / step) * step).toFixed(3));
 }

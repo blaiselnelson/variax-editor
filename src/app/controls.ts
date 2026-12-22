@@ -49,11 +49,11 @@ export function field(label: string, ...controls: Children): HTMLElement {
   return make("div", { className: "field" }, make("span", {}, label), ...controls);
 }
 
-export function table(headings: string[], rows: Children[]): HTMLElement {
+export function table(headings: Children[], rows: Children[]): HTMLElement {
   return make(
     "table",
     {},
-    make("thead", {}, make("tr", {}, ...headings.map((h) => make("th", { scope: "col" }, h)))),
+    make("thead", {}, make("tr", {}, ...headings.map((h) => make("th", { scope: "col" }, ...h)))),
     make("tbody", {}, ...rows.map((cells) => make("tr", {}, ...cells.map((c) => make("td", {}, c))))),
   );
 }

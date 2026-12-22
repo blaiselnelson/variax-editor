@@ -127,8 +127,13 @@ export class EditorDocument {
   }
 
   replace(index: number, preset: EditablePreset): void {
-    if (preset === this.presets[index]) return;
-    const presets = this.presets.with(index, preset);
+    this.replaceAll(new Map([[index, preset]]));
+  }
+
+  /** Replaces several presets as one step to undo. */
+  replaceAll(changes: ReadonlyMap<number, EditablePreset>): void {
+    const presets = this.presets.map((preset, i) => changes.get(i) ?? preset);
+    if (presets.every((preset, i) => preset === this.presets[i])) return;
     if (this.savedPosition > this.position) this.savedPosition = -1; // that state is about to be dropped
     this.history = [...this.history.slice(0, this.position + 1), presets];
     this.position++;
@@ -168,9 +173,16 @@ export class EditorDocument {
     this.savedPosition = this.position;
   }
 
+  /** The presets that share a model knob position with this one, in order, itself included. */
+  bankOf(index: number): number[] {
+    if (this.presets.length % 5 !== 0) return [index];
+    const first = index - (index % 5);
+    return [0, 1, 2, 3, 4].map((i) => first + i);
+  }
+
   /** Where a preset sits, e.g. "Spank, pickup 5". */
   location(index: number): { bank: string; pickup: number | null } {
-    if (this.presets.length < 60) return { bank: "", pickup: null };
+    if (this.presets.length < 60) return { bank: "", pickup: this.presets.length === 5 ? slotPosition(index).pickup : null };
     const { bank, pickup } = slotPosition(index);
     return { bank: bankNames(this.modelType)[bank]!, pickup };
   }
