@@ -72,3 +72,18 @@ export function textToWords(text: string): number[] {
     [0, 1, 2].reduce((word, j) => (word << 8) | padded.charCodeAt(i * 3 + j), 0),
   );
 }
+
+/** The guitar's floating point: exponent word, then a 24-bit signed fraction. */
+export function floatWords(value: number): [number, number] {
+  const view = new DataView(new ArrayBuffer(4));
+  view.setFloat32(0, value);
+  const bits = view.getUint32(0);
+  if ((bits & 0x7fffffff) === 0) return [0, 0];
+  const digits = (bits >>> 1) & 0x3fffff;
+  return [((bits >>> 23) & 0xff) + 1, bits >>> 31 ? (digits ^ 0x3fffff) | 0x800000 : digits | 0x400000];
+}
+
+export function floatFromWords(exponent: number, digits: number): number {
+  const fraction = signed24(digits) / 2 ** 23;
+  return fraction === 0 ? 0 : fraction * 2 ** (exponent - 127); // an absurd exponent must not turn 0 into NaN
+}

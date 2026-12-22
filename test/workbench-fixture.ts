@@ -36,7 +36,7 @@ export function presetFile(name: string): number[] {
       group("PUP2", pickup(0x03110103, 0)),
       group("PUP3", pickup(0x03110104, 1)),
       group("BODY", [
-        int(0x03100102), int(4), int(3), int(2), int(1), float(0.5), int(1), int(5), int(6), float(-3), float(0.25),
+        int(0x03100102), int(4), int(1), int(3), int(5), float(0.5), int(1), int(1), int(0), float(-3), float(0.25),
       ]),
       group("STRG", six(float(1))),
       group("ALTT", [int(1), float(-2), float(-2), float(0), float(0), float(0), float(-2)]),

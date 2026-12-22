@@ -1,9 +1,9 @@
 /** Editing a preset in the guitar's own format: 1,092 24-bit words. */
-import { textToWords, wordsToText, signed24 } from "../protocol/bytes";
+import { floatFromWords, floatWords, signed24, textToWords, wordsToText } from "../protocol/bytes";
 import { PITCH_SHIFT_FLAGS, WORD, presetBytes, presetChecksum, presetWords } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
 import type { EditablePreset, Part } from "./preset";
-import { fromDb, round, sameValues, toDb, validateChange, type Settings } from "./settings";
+import { PART_SETTINGS, fromDb, round, sameValues, toDb, validateChange, type Settings } from "./settings";
 
 const FULL_SCALE = 0x7fffff;
 const PICKUP_POSITIONS = [0, 1, 2];
@@ -22,9 +22,9 @@ const NOT_BODY: readonly [first: number, last: number][] = [
   [WORD.volume, WORD.volume],
   [WORD.pickupCode, WORD.pickupCode + 2],
   [WORD.pickupBlocks, WORD.pickupsOn],
-  [999, 1003], // control choices, not yet identified one by one
-  [1005, 1005],
-  [1011, 1022], // pickup positions and angles
+  [WORD.wiring, WORD.toneCapacitance],
+  [WORD.polarity, WORD.polarity],
+  [WORD.pickupPosition, WORD.pickupAngle + 5],
   [WORD.tuning, WORD.stringLevels + 5],
   [WORD.blendModel, WORD.blendMagnetic],
   [WORD.checksum, WORD.checksum],
@@ -49,6 +49,7 @@ function readSettings(words: readonly number[]): Settings {
   const strings = (at: number, convert: (word: number) => number) =>
     words.slice(at, at + 6).map(convert).reverse();
   const percent = (word: number) => round(toFraction(word) * 100, 1);
+  const float = (at: number) => round(floatFromWords(words[at]!, words[at + 1]!), 0.01);
   const pitch = (word: number) => round(toFraction(word) * 12, 0.01);
   const tone = words[WORD.tone]!;
   const pickupsOn = swapPickupCode(words[WORD.pickupsOn]!);
@@ -60,8 +61,11 @@ function readSettings(words: readonly number[]): Settings {
     pickups: PICKUP_POSITIONS.map((i) => ({
       on: (pickupsOn & (1 << i)) !== 0,
       levelDb: toDb(toFraction(words[WORD.pickupLevel + i]!) / PICKUP_SCALE),
+      position: float(WORD.pickupPosition + i * 2),
+      angle: float(WORD.pickupAngle + i * 2),
     })),
-    stringLevelsDb: strings(WORD.stringLevels, (w) => toDb(toFraction(w))),
+    parts: Object.fromEntries(PART_SETTINGS.map((part) => [part, words[WORD[part]]!])) as Settings["parts"],
+    stringLevels: strings(WORD.stringLevels, percent),
     tuningOn: words[WORD.tuningOn] !== 0,
     tuning: strings(WORD.tuning, pitch),
     pitchShiftOn: (words[WORD.flags]! & PITCH_SHIFT_FLAGS) === PITCH_SHIFT_FLAGS,
@@ -90,10 +94,16 @@ function writeSettings(words: number[], before: Settings, after: Settings): void
     words[WORD.pickupsOn] = swapPickupCode(after.pickups.reduce((bits, p, i) => bits | (Number(p.on) << i), 0));
   }
   after.pickups.forEach((p, i) => {
-    if (p.levelDb !== before.pickups[i]!.levelDb) words[WORD.pickupLevel + i] = fraction(fromDb(p.levelDb) * PICKUP_SCALE);
+    const old = before.pickups[i]!;
+    if (p.levelDb !== old.levelDb) words[WORD.pickupLevel + i] = fraction(fromDb(p.levelDb) * PICKUP_SCALE);
+    if (p.position !== old.position) words.splice(WORD.pickupPosition + i * 2, 2, ...floatWords(p.position));
+    if (p.angle !== old.angle) words.splice(WORD.pickupAngle + i * 2, 2, ...floatWords(p.angle));
   });
-  if (!sameValues(after.stringLevelsDb, before.stringLevelsDb)) {
-    writeStrings(WORD.stringLevels, after.stringLevelsDb, fromDb);
+  for (const part of PART_SETTINGS) {
+    if (after.parts[part] !== before.parts[part]) words[WORD[part]] = after.parts[part];
+  }
+  if (!sameValues(after.stringLevels, before.stringLevels)) {
+    writeStrings(WORD.stringLevels, after.stringLevels, (v) => v / 100);
   }
   if (after.tuningOn !== before.tuningOn) words[WORD.tuningOn] = Number(after.tuningOn);
   if (!sameValues(after.tuning, before.tuning)) writeStrings(WORD.tuning, after.tuning, semitones);

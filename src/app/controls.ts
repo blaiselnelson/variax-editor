@@ -1,5 +1,5 @@
 /** The small building blocks of the preset form. */
-import type { Limits } from "../editor/settings";
+import { clamp, type Limits } from "../editor/settings";
 
 export type Children = (Node | string)[];
 
@@ -76,7 +76,7 @@ function slider(element: HTMLElement, { id, label, value, limits, draw, drag, se
   let shown = value;
   const show = (next: number) => {
     const stepped = Number((Math.round(next / limits.step) * limits.step).toFixed(3));
-    shown = Math.min(limits.max, Math.max(limits.min, stepped));
+    shown = clamp(stepped, limits);
     element.ariaValueNow = String(shown);
     draw(shown);
   };
@@ -128,15 +128,13 @@ export interface KnobOptions {
   limits: Limits;
   unit: string;
   set: (value: number) => void;
-  /** Above 1 gives more of the turn to the high end, which suits decibels. */
-  curve?: number;
   small?: boolean;
 }
 
 /** A knob to drag up and down, with a box for typing an exact value. */
-export function knob({ id, label, value, limits, unit, set, curve = 1, small = false }: KnobOptions): HTMLElement {
-  const toTurn = (v: number) => Math.min(1, Math.max(0, (v - limits.min) / (limits.max - limits.min))) ** curve;
-  const fromTurn = (turn: number) => limits.min + Math.min(1, Math.max(0, turn)) ** (1 / curve) * (limits.max - limits.min);
+export function knob({ id, label, value, limits, unit, set, small = false }: KnobOptions): HTMLElement {
+  const toTurn = (v: number) => Math.min(1, Math.max(0, (v - limits.min) / (limits.max - limits.min)));
+  const fromTurn = (turn: number) => limits.min + Math.min(1, Math.max(0, turn)) * (limits.max - limits.min);
   const dial = make("div", { className: "dial" });
   dial.innerHTML =
     `<svg viewBox="-50 -50 100 100"><path class="track" pathLength="100" d="M-31.1 31.1A44 44 0 1 1 31.1 31.1"/>` +

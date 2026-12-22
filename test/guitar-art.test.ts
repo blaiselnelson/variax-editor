@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { guitarSvg, pickupArt } from "../src/app/guitar-art";
 import { BODIES, PICKUPS } from "../src/editor/catalog";
 
-const pickups = [0, 1, 2].map(() => ({ name: "Lester Neck", on: true, selected: false }));
+const pickups = [0, 1, 2].map(() => ({ name: "Lester Neck", position: 3, angle: 0, on: true, selected: false }));
 const body = (name?: string) => guitarSvg(name, pickups, false).replace(/aria-label="[^"]*"/, "");
 
 describe("the drawings", () => {

@@ -22,17 +22,20 @@ keeps working after Line 6 stops supporting it.
 | 1. Read and back up (built, not tried on a guitar) | Identify the guitar, list presets and tunings, save a backup | A backup from a real guitar has 60 good checksums and names that match the guitar |
 | 2. Live control | Switch models, change tuning, volume and tone; nothing saved | Changes are heard, and disappear on reselecting the model |
 | 3. Store (built, switched off, not tried on a guitar) | Write a preset to a slot | One preset in a Custom slot is stored, read back identical, and put back |
-| 4. Preset editing (built, except the items below) | Name, volume, tone, pickups, string levels, tunings, pitch shift | Edits match what Workbench HD writes for the same change |
-| 5. Body and pickup swaps (built, import tested with a made-up file only) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
-| 6. Workbench HD files (built, tested with made-up files only) | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
+| 4. Preset editing (built) | Name, volume, tone, pickups and their position, wiring and control parts, string levels, tunings, pitch shift | Edits match what Workbench HD writes for the same change |
+| 5. Body and pickup swaps (built, import tested with the real sound file) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
+| 6. Workbench HD files (built, the 60 factory presets open and save back unchanged) | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
 
 Every body and pickup comes from the user's own `WB2Base.ast`, read when they
 open it. Never add that file, or anything from it, to this project.
 
-Not editable yet: pickup position and angle, and the volume and tone control
-parts. Their places in a preset are known and conversion keeps them, but not
-their units, or which control each number belongs to. To settle that, save a
-preset in Workbench HD, change one control, save it again and compare the files.
+Workbench HD also has these, and this app doesn't yet:
+
+- a strip that shows the five presets of a bank, and Bank Link, which changes
+  all five together;
+- linked strings, which change together;
+- your own saved tunings;
+- a menu that loads a pickup's usual volume and tone parts.
 
 Firmware updates are out of scope: a failed one can brick the guitar.
 

@@ -5,14 +5,19 @@
  */
 import type { EditorDocument } from "../editor/document";
 import type { EditablePreset } from "../editor/preset";
-import { LIMITS, NAME_LENGTH, STRING_NAMES, TWELVE_STRING, sameValues, type Settings } from "../editor/settings";
+import {
+  LIMITS, NAME_LENGTH, PARTS, PICKUP_NAMES, STRING_NAMES, TWELVE_STRING, sameValues,
+  type PartSetting, type PickupSettings, type Settings,
+} from "../editor/settings";
 import { noteName } from "../protocol/models";
 import { button, checkbox, choice, drawing, field, knob, make, numberInput, stringLane, table } from "./controls";
-import { PICKUP_SPOTS, bodyThumbnail, guitarSvg, pickupThumbnail } from "./guitar-art";
+import { bodyThumbnail, guitarSvg, pickupThumbnail } from "./guitar-art";
+import { movablePickup } from "./movable-pickup";
 
 /** What is on show. Kept between presets, and not part of the file. */
 export interface FormView {
-  tab: "pickups" | "strings";
+  tab: "pickups" | "strings" | "pots";
+  /** Counted from the bridge, as in the file. */
   pickup: number;
 }
 
@@ -30,7 +35,8 @@ export interface PresetActions {
 }
 
 const UNKNOWN_PART = "Not recognised";
-const DECIBEL_CURVE = 2;
+/** Pickups as they sit under the strings, neck first. */
+const NECK_FIRST = [2, 1, 0];
 
 const TUNINGS: readonly [name: string, semitones: readonly number[]][] = [
   ["Standard", [0, 0, 0, 0, 0, 0]],
@@ -83,7 +89,7 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
     make(
       "div",
       { className: "bench" },
-      stage(preset, view, actions),
+      stage(preset, view, actions, change),
       make(
         "div",
         { className: "bench-panel" },
@@ -92,8 +98,11 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
           { className: "tabs" },
           choice("tab-pickups", "tab", view.tab === "pickups", () => actions.show({ tab: "pickups" }), "Pickups"),
           choice("tab-strings", "tab", view.tab === "strings", () => actions.show({ tab: "strings" }), "Strings"),
+          choice("tab-pots", "tab", view.tab === "pots", () => actions.show({ tab: "pots" }), "Pots"),
         ),
-        ...(view.tab === "pickups" ? pickupPanel(doc, preset, view, actions, change) : stringPanel(doc, settings, change)),
+        ...(view.tab === "pickups"
+          ? pickupPanel(doc, preset, view, actions, change)
+          : view.tab === "strings" ? stringPanel(doc, settings, change) : potPanel(settings, change)),
       ),
     ),
     ...bodyRow(doc, preset, actions),
@@ -101,7 +110,7 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
       "div",
       { className: "knobs" },
       knob({
-        id: "volume", label: "Volume", unit: "dB", value: settings.volumeDb, limits: LIMITS.volumeDb, curve: DECIBEL_CURVE,
+        id: "volume", label: "Preset volume", unit: "dB", value: settings.volumeDb, limits: LIMITS.volumeDb,
         set: (volumeDb) => update({ volumeDb }),
       }),
       make(
@@ -122,18 +131,22 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
 
 type Change = (edit: (current: Settings) => Partial<Settings>) => void;
 
-function stage(preset: EditablePreset, view: FormView, actions: PresetActions): HTMLElement {
+function changePickup(change: Change, i: number, changes: Partial<PickupSettings>): void {
+  change((current) => ({ pickups: current.pickups.with(i, { ...current.pickups[i]!, ...changes }) }));
+}
+
+function stage(preset: EditablePreset, view: FormView, actions: PresetActions, change: Change): HTMLElement {
   const { settings } = preset;
   const pickups = preset.pickups.map((part, i) => ({
     name: part?.name ?? UNKNOWN_PART,
-    on: settings.pickups[i]!.on,
+    ...settings.pickups[i]!,
     selected: view.tab === "pickups" && view.pickup === i,
   }));
   const picture = drawing("picture", guitarSvg(preset.body?.name, pickups, settings.pitchShiftOn));
-  PICKUP_SPOTS.forEach((_, i) => {
+  pickups.forEach((pickup, i) => {
     const spot = picture.querySelector<SVGGElement>(`#spot-${i}`)!;
     const select = () => actions.show({ tab: "pickups", pickup: i });
-    spot.addEventListener("click", select);
+    movablePickup(spot, pickup, select, (moved) => changePickup(change, i, moved));
     spot.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
@@ -160,10 +173,8 @@ function bodyRow(doc: EditorDocument, preset: EditablePreset, actions: PresetAct
 function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView, actions: PresetActions, change: Change): Node[] {
   const { settings } = preset;
   const selected = view.pickup;
-  const set = (i: number, changes: { on?: boolean; levelDb?: number }) =>
-    change((current) => ({ pickups: current.pickups.with(i, { ...current.pickups[i]!, ...changes }) }));
-
-  const cards = PICKUP_SPOTS.map(({ label }, i) => {
+  const cards = NECK_FIRST.map((i) => {
+    const label = PICKUP_NAMES[i]!;
     const partName = preset.pickups[i]?.name ?? UNKNOWN_PART;
     const { on } = settings.pickups[i]!;
     return make(
@@ -171,19 +182,38 @@ function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView
       { className: on ? "card" : "card off" },
       choice(`pickup-${i}`, "tile", i === selected, () => actions.show({ pickup: i }),
         make("strong", {}, label), drawing("art", pickupThumbnail(partName)), partName),
-      make("label", {}, checkbox(`pickup-${i}-on`, `${label} pickup on`, on, (next) => set(i, { on: next })), "On"),
+      make("label", {}, checkbox(`pickup-${i}-on`, `${label} pickup on`, on, (next) => changePickup(change, i, { on: next })), "On"),
     );
   });
-  const { label } = PICKUP_SPOTS[selected]!;
+  const label = PICKUP_NAMES[selected]!;
+  const current = settings.pickups[selected]!;
+  const pair = settings.pickups.filter((p) => p.on).length === 2;
   return [
+    make(
+      "div",
+      { className: pair ? "field switches" : "field switches unused" },
+      partSwitch("Wiring", "wiring", settings, change),
+      partSwitch("Polarity", "polarity", settings, change),
+      ...(pair ? [] : [make("span", { className: "hint" }, "For two pickups together")]),
+    ),
     make("div", { className: "cards" }, ...cards),
     make(
       "div",
       { className: "pickup-detail" },
-      knob({
-        id: "pickup-level", label: `${label} level`, unit: "dB", value: settings.pickups[selected]!.levelDb,
-        limits: LIMITS.pickupLevelDb, curve: DECIBEL_CURVE, set: (levelDb) => set(selected, { levelDb }),
-      }),
+      make(
+        "div",
+        { className: "pickup-settings" },
+        knob({
+          id: "pickup-level", label: `${label} level`, unit: "dB", value: current.levelDb,
+          limits: LIMITS.pickupLevelDb, set: (levelDb) => changePickup(change, selected, { levelDb }),
+        }),
+        make("label", {}, "Position",
+          numberInput("pickup-position", `${label} position, inches from the bridge`, current.position, LIMITS.pickupPosition,
+            (position) => changePickup(change, selected, { position })), "in"),
+        make("label", {}, "Angle",
+          numberInput("pickup-angle", `${label} angle in degrees`, current.angle, LIMITS.pickupAngle,
+            (angle) => changePickup(change, selected, { angle })), "°"),
+      ),
       make(
         "div",
         { id: "pickup-parts", className: "picker parts", role: "group", ariaLabel: `${label} pickup model` },
@@ -194,7 +224,32 @@ function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView
         ),
       ),
     ),
-    make("p", { className: "hint" }, "Pickups are drawn in their usual places. Each preset's own pickup position and angle are kept, but can't be shown or edited yet."),
+    make("p", { className: "hint" }, "On the guitar, drag a pickup to move it, or drag one of its ends to turn it. Position is measured from the bridge."),
+  ];
+}
+
+function partSwitch(label: string, part: PartSetting, settings: Settings, change: Change): HTMLElement {
+  const choices = PARTS[part].map((name, value) =>
+    choice(`${part}-${value}`, "segment", settings.parts[part] === value, () =>
+      change((current) => ({ parts: { ...current.parts, [part]: value } })), name),
+  );
+  return make("div", { className: "switch", role: "group", ariaLabel: label }, label, make("span", { className: "segments" }, ...choices));
+}
+
+function potPanel(settings: Settings, change: Change): Node[] {
+  const menu = (label: string, name: string, part: PartSetting) => {
+    const value = settings.parts[part];
+    const select = make("select", { id: part, ariaLabel: `${name} ${label.toLowerCase()}` });
+    if (!(value in PARTS[part])) select.append(new Option(UNKNOWN_PART, "", true, true));
+    PARTS[part].forEach((text, i) => select.append(new Option(text, String(i), false, i === value)));
+    select.addEventListener("change", () => change((current) => ({ parts: { ...current.parts, [part]: Number(select.value) } })));
+    return make("label", {}, make("span", {}, label), select);
+  };
+  const control = (name: string, ...menus: Node[]) => make("div", { className: "pot" }, make("h3", {}, `${name} control`), ...menus);
+  return [
+    control("Volume", menu("Resistance", "Volume", "volumeResistance"), menu("Taper", "Volume", "volumeTaper")),
+    control("Tone", menu("Resistance", "Tone", "toneResistance"), menu("Capacitance", "Tone", "toneCapacitance")),
+    make("p", { className: "hint" }, "These are the electronic parts of the modelled guitar. They change how its volume and tone knobs sound."),
   ];
 }
 
@@ -219,9 +274,8 @@ function stringPanel(doc: EditorDocument, settings: Settings, change: Change): N
       stringLane(i, string, semitones, LIMITS.tuning, settings.pitchShiftOn, set),
       numberInput(`tuning-${i}`, `${string} tuning in semitones`, semitones, LIMITS.tuning, set),
       knob({
-        id: `level-${i}`, label: `${string} level`, unit: "dB", value: settings.stringLevelsDb[i]!, limits: LIMITS.stringLevelDb,
-        curve: DECIBEL_CURVE, small: true,
-        set: (level) => change((current) => ({ stringLevelsDb: current.stringLevelsDb.with(i, level) })),
+        id: `level-${i}`, label: `${string} level`, unit: "%", value: settings.stringLevels[i]!, limits: LIMITS.percent, small: true,
+        set: (level) => change((current) => ({ stringLevels: current.stringLevels.with(i, level) })),
       }),
     ];
   });
@@ -236,7 +290,7 @@ function stringPanel(doc: EditorDocument, settings: Settings, change: Change): N
     make(
       "div",
       { className: settings.tuningOn ? "fretboard" : "fretboard unused" },
-      heading("Note"), heading("Semitones from standard"), heading(""), heading("Level, dB"),
+      heading("Note"), heading("Semitones from standard"), heading(""), heading("Volume, %"),
       // The low string goes at the bottom, as when looking down at your own guitar.
       ...rows.reverse().flat(),
     ),
@@ -267,8 +321,8 @@ function pitchShift(doc: EditorDocument, settings: Settings, change: Change): No
   });
   return [
     field(
-      "Pitch shift",
-      checkbox("shift-on", "Pitch shift", settings.pitchShiftOn, (pitchShiftOn) =>
+      "Parallel pitch",
+      checkbox("shift-on", "Parallel pitch", settings.pitchShiftOn, (pitchShiftOn) =>
         // The guitar keeps leftovers here while the shift is off, so start from a known sound.
         change(() => (pitchShiftOn && doc.backup ? { pitchShiftOn, ...TWELVE_STRING } : { pitchShiftOn })),
       ),

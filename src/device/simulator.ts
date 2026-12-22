@@ -5,7 +5,7 @@
  */
 import { BODIES, PICKUPS } from "../editor/catalog";
 import { PITCH_FILTERS } from "../editor/pitch-filters";
-import { encodeWord, pack7, sameBytes, textToWords, decodeWord } from "../protocol/bytes";
+import { encodeWord, floatWords, pack7, sameBytes, textToWords, decodeWord } from "../protocol/bytes";
 import { PRESET_BYTES, PRESET_COUNT, SESSION_ON, identityRequest, modelRequest, stringLevelsRequest } from "../protocol/messages";
 import { bankNames, slotPosition } from "../protocol/models";
 import { PITCH_SHIFT_FLAGS, WORD, presetBytes, presetChecksum, presetWords } from "../protocol/preset";
@@ -58,6 +58,10 @@ export function simulatedPreset(slot: number): Uint8Array {
   words[WORD.volume] = 0x400000;
   for (let i = 0; i < 3; i++) words[WORD.pickupCode + i] = PICKUPS[(slot * 3 + i) % PICKUPS.length]!.code;
   words[WORD.pickupsOn] = (slot % 6) + 1;
+  words.splice(WORD.wiring, 5, 1, 3, 0, 3, 5);
+  words[WORD.polarity] = 0;
+  [1.6, 3.8, 6.1].forEach((inches, i) => words.splice(WORD.pickupPosition + i * 2, 2, ...floatWords(inches)));
+  words.fill(0, WORD.pickupAngle, WORD.pickupAngle + 6);
   words.fill(0x7fffff, WORD.stringLevels, WORD.stringLevels + 6);
   words[WORD.blendModel] = 0x7fffff;
   words[WORD.blendMagnetic] = 0;

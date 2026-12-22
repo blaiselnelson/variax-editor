@@ -6,7 +6,26 @@ export type PerString = readonly number[];
 export interface PickupSettings {
   readonly on: boolean;
   readonly levelDb: number;
+  /** Inches from the bridge. */
+  readonly position: number;
+  /** Degrees. Above 0 the low strings' end is nearer the neck, as on a slanted bridge pickup. */
+  readonly angle: number;
 }
+
+/** Pickups are stored in this order. */
+export const PICKUP_NAMES = ["Bridge", "Middle", "Neck"];
+
+/** The parts and switches of the modelled guitar. A stored value is the place in its list. */
+export const PARTS = {
+  volumeResistance: ["25 kΩ", "50 kΩ", "100 kΩ", "250 kΩ", "470 kΩ", "500 kΩ", "1 MΩ"],
+  volumeTaper: ["Audio", "Linear"],
+  toneResistance: ["25 kΩ", "50 kΩ", "100 kΩ", "250 kΩ", "470 kΩ", "500 kΩ", "1 MΩ"],
+  toneCapacitance: ["1.1 nF", "2.2 nF", "4.7 nF", "11 nF", "22 nF", "47 nF", "0.1 µF", "Filter"],
+  polarity: ["Normal", "Reverse"],
+  wiring: ["Series", "Parallel"],
+} as const satisfies Record<string, readonly string[]>;
+export type PartSetting = keyof typeof PARTS;
+export const PART_SETTINGS = Object.keys(PARTS) as PartSetting[];
 
 export interface Settings {
   readonly name: string;
@@ -16,7 +35,9 @@ export interface Settings {
   /** How much of the real magnetic pickups to mix in, 0-100. */
   readonly magneticBlend: number;
   readonly pickups: readonly PickupSettings[];
-  readonly stringLevelsDb: PerString;
+  readonly parts: Readonly<Record<PartSetting, number>>;
+  /** 0-100. */
+  readonly stringLevels: PerString;
   readonly tuningOn: boolean;
   /** Semitones from standard tuning. */
   readonly tuning: PerString;
@@ -36,9 +57,10 @@ export interface Limits {
   readonly step: number;
 }
 export const LIMITS = {
-  volumeDb: { min: -60, max: 6, step: 0.5 },
-  pickupLevelDb: { min: -60, max: 6, step: 0.5 },
-  stringLevelDb: { min: -60, max: 0, step: 0.5 },
+  volumeDb: { min: -20, max: 6, step: 0.1 },
+  pickupLevelDb: { min: -18, max: 6, step: 0.1 },
+  pickupPosition: { min: 0.1, max: 9.5, step: 0.1 },
+  pickupAngle: { min: -45, max: 45, step: 0.1 },
   tuning: { min: -12, max: 12, step: 1 },
   percent: { min: 0, max: 100, step: 1 },
   shiftCents: { min: -100, max: 100, step: 1 },
@@ -66,15 +88,22 @@ export function validateChange(before: Settings, after: Settings): void {
   if (after.magneticBlend !== before.magneticBlend) within([after.magneticBlend], LIMITS.percent, "Blend");
   after.pickups.forEach((pickup, i) => {
     if (pickup.levelDb !== before.pickups[i]!.levelDb) within([pickup.levelDb], LIMITS.pickupLevelDb, "Pickup level");
+    if (pickup.position !== before.pickups[i]!.position) within([pickup.position], LIMITS.pickupPosition, "Pickup position");
+    if (pickup.angle !== before.pickups[i]!.angle) within([pickup.angle], LIMITS.pickupAngle, "Pickup angle");
   });
   if (after.pickups.some((p, i) => p.on !== before.pickups[i]!.on)) {
     const on = after.pickups.filter((p) => p.on).length;
     // The guitar has a code for each single pickup and each pair, and no others.
     if (on < 1 || on > 2) throw new Error("A preset uses one or two pickups at a time.");
   }
-  const changed = (key: "stringLevelsDb" | "tuning" | "pitchShift" | "pitchShiftMix") =>
+  for (const part of PART_SETTINGS) {
+    if (after.parts[part] !== before.parts[part] && !(after.parts[part] in PARTS[part])) {
+      throw new Error("The guitar has no such part.");
+    }
+  }
+  const changed = (key: "stringLevels" | "tuning" | "pitchShift" | "pitchShiftMix") =>
     after[key].filter((v, i) => v !== before[key][i]);
-  within(changed("stringLevelsDb"), LIMITS.stringLevelDb, "String level");
+  within(changed("stringLevels"), LIMITS.percent, "String level");
   within(changed("tuning"), LIMITS.tuning, "Tuning");
   within(changed("pitchShiftMix"), LIMITS.percent, "Mix");
   if (changed("pitchShift").some((v) => !((v >= -1 && v <= 1) || (v >= 11 && v <= 12)))) {
@@ -87,6 +116,10 @@ export function sameValues(a: readonly number[], b: readonly number[]): boolean 
 }
 
 /** Drop the noise that 24-bit storage adds, so 0.7 doesn't show as 0.70000004. */
+export function clamp(value: number, limits: Limits): number {
+  return Math.min(limits.max, Math.max(limits.min, value));
+}
+
 export function round(value: number, step: number): number {
   return Math.round(value / step) * step === 0 ? 0 : Number((Math.round(value / step) * step).toFixed(3));
 }

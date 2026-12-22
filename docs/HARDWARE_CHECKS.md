@@ -34,9 +34,17 @@ save a bundle from Workbench HD.
 
 These only need a computer with Workbench HD installed.
 
-- Opening `WB2Base.ast` loads 24 bodies and 34 pickups.
-- Opening `FactoryPresets.bun`, which comes with Workbench HD, shows 60 presets
-  with sensible names and settings.
-- In those presets, pickups named "Neck" appear in the neck place and "Bridge" in
-  the bridge place. The order is inferred, not documented.
+Done, with the files from a real copy:
+
+- `WB2Base.ast` loads 24 bodies and 34 pickups.
+- `FactoryPresets.bun` shows 60 presets with sensible names and settings, and an
+  unchanged copy is identical.
+- All 60 turn into guitar presets with a good checksum and the same settings,
+  give or take 1% of rounding in the pitch shift mix of two of them.
+- The first pickup is always a bridge pickup and the third a neck pickup.
+
+Still to do:
+
+- Wiring, Polarity and a slanted pickup's angle look the same in Workbench HD as
+  here. Their meaning is inferred: see [PROTOCOL.md](PROTOCOL.md).
 - A preset edited and saved here opens in Workbench HD with the same settings.

@@ -69,14 +69,14 @@ send. An older guitar will identify itself but not answer the preset read.
 | 680-685 | Pitch shift per string |
 | 686-751 | Pitch shift filters |
 | 752-763 | Pitch shift mix per string: dry, then wet [P] [W] |
-| 771-773 | Pickup levels, scaled by 1/16 |
+| 771-773 | Pickup levels, scaled by 1/16: bridge, middle, neck |
 | 851-856 | Name [P] [W] |
 | 875 | Preset volume, scaled by 1/2 |
-| 905-997 | Three pickup models |
+| 905-997 | Three pickup models: bridge, middle, neck |
 | 998 | Which pickups are on: 1, 2, 3, then 4 = 1+2, 5 = 1+3, 6 = 2+3 |
 | 767-770 | Version stamp, rewritten by the guitar on store |
-| 999-1005 | Volume and tone control parts |
-| 1011-1022 | Pickup position and angle |
+| 999-1003, 1005 | Wiring, volume and tone parts, polarity: see below |
+| 1011-1022 | Pickup positions, then angles, two words each |
 | 1052-1057 | String tuning [P] [W] |
 | 1058 | String tuning on or off [P] [W] |
 | 1059-1064 | String levels |
@@ -88,6 +88,33 @@ The rest comes from the body model and isn't decoded.
 
 Levels are linear gains, where 2^23 is 1.0 before the scaling noted above.
 Values for each string run from high E to low E.
+
+### Pickups and controls
+
+| Setting | Words | Form |
+| --- | --- | --- |
+| `PUP1`-`PUP3` 2, position | 1011, 1013, 1015 | Inches from the bridge, 0.1 to 9.5 |
+| `PUP1`-`PUP3` 3, angle | 1017, 1019, 1021 | Degrees, -45 to 45 |
+| `BODY` 1, volume resistance | 1000 | 25, 50, 100, 250, 470, 500 kΩ, 1 MΩ |
+| `BODY` 2, volume taper | 1001 | Audio, linear |
+| `BODY` 3, tone resistance | 1002 | As volume resistance |
+| `BODY` 4, tone capacitance | 1003 | 1.1, 2.2, 4.7, 11, 22, 47 nF, 0.1 µF, filter |
+| `BODY` 7, polarity | 1005 | Normal, reverse |
+| `BODY` 8, wiring | 999 | Series, parallel |
+
+Where the form is a list, the stored value is the place in it, from 0.
+
+How sure this is:
+
+- **Checked against the 60 factory presets:** the pickup order, and that
+  position is measured from the bridge. Bridge pickups are at 1.3 to 2.0 inches
+  and neck pickups at 5.6 to 7.0.
+- **Read from Workbench HD's own files:** the units, the ranges, which number is
+  which control, and the lists for resistance, taper and capacitance.
+- **Inferred:** which way an angle turns (above 0, the low strings' end is nearer
+  the neck, as on a slanted bridge pickup), and which value means which for
+  wiring and polarity. Every factory preset has polarity 0, and only two have
+  wiring 0. One of them models a guitar whose pickups are wired in series.
 
 ## Storing a preset (switched off, not tried on a guitar)
 
@@ -116,14 +143,7 @@ the guitar, then the 29 words of its block. [W]
 
 To turn a Workbench HD preset into a guitar preset, take the body, put in the
 standard pitch filters unless it is a 12-string (word 1 has the pitch flags),
-add the pickups, then write every setting. Settings that this app doesn't
-interpret are copied:
-
-| Setting | Words | Form |
-| --- | --- | --- |
-| `BODY` 1-4, 7, 8 | 1000-1003, 1005, 999 | Whole number |
-| `PUP1`-`PUP3` 2, position | 1011, 1013, 1015 | Float in two words |
-| `PUP1`-`PUP3` 3, angle | 1017, 1019, 1021 | Float in two words |
+add the pickups, then write every setting.
 
 The number formats give the same words as [W]'s reference script for 4,000
 random values.

@@ -3,7 +3,7 @@
  * instrument and are not copies of Line 6's pictures. Everything is SVG in one
  * 320 x 440 space with the neck at the top and the low E string on the left.
  */
-import { STRING_NAMES } from "../editor/settings";
+import { LIMITS, PICKUP_NAMES, STRING_NAMES, clamp } from "../editor/settings";
 
 /** An outline point. `true` makes a sharp corner there, otherwise it is rounded. */
 type Point = readonly [x: number, y: number, corner?: true];
@@ -256,30 +256,35 @@ export function pickupArt(name: string): string {
   return box(62, 24, 4, "#6b7078"); // not recognised
 }
 
-/** Where pickups usually sit, neck to bridge. The preset's own position isn't decoded. */
-export const PICKUP_SPOTS = [
-  { label: "Neck", y: 201 },
-  { label: "Middle", y: 248 },
-  { label: "Bridge", y: 304 },
-] as const;
+/** Scale of the drawing along the strings. */
+export const UNITS_PER_INCH = 21.5;
+
+/** Puts a pickup where its settings say: inches from the bridge, and degrees. A damaged preset can hold any number. */
+export function pickupTransform(position: number, angle: number): string {
+  const y = BRIDGE_Y - clamp(position, LIMITS.pickupPosition) * UNITS_PER_INCH;
+  return `translate(${CENTER} ${y.toFixed(1)}) rotate(${clamp(angle, LIMITS.pickupAngle)})`;
+}
 
 const lookOf = (name: string | undefined) => (name === undefined ? undefined : LOOKS[name]) ?? PLAIN;
 
 export interface StagePickup {
   name: string;
+  position: number;
+  angle: number;
   on: boolean;
   selected: boolean;
 }
 
-/** The whole guitar. Each pickup is a button with the id `spot-0` to `spot-2`. */
+/** The whole guitar. Each pickup is a button with the id `spot-0` to `spot-2`, and turns by its `.turn` ends. */
 export function guitarSvg(bodyName: string | undefined, pickups: readonly StagePickup[], twelve: boolean): string {
   const look = lookOf(bodyName);
-  const spots = PICKUP_SPOTS.map(({ label, y }, i) => {
-    const pickup = pickups[i]!;
+  const spots = pickups.map((pickup, i) => {
+    const label = PICKUP_NAMES[i]!;
     const state = `${label} pickup: ${pickup.name}, ${pickup.on ? "on" : "off"}`;
     return (
-      `<g id="spot-${i}" class="spot${pickup.on ? "" : " off"}" role="button" tabindex="0" aria-pressed="${pickup.selected}" aria-label="${escape(state)}" transform="translate(160 ${y})">` +
-      `<title>${escape(state)}</title><g class="part">${pickupArt(pickup.name)}</g><rect class="ring" x="-46" y="-21" width="92" height="42" rx="8"/></g>`
+      `<g id="spot-${i}" class="spot${pickup.on ? "" : " off"}" role="button" tabindex="0" aria-pressed="${pickup.selected}" aria-label="${escape(state)}" transform="${pickupTransform(pickup.position, pickup.angle)}">` +
+      `<title>${escape(state)}</title><g class="part">${pickupArt(pickup.name)}</g><rect class="ring" x="-46" y="-19" width="92" height="38" rx="8"/>` +
+      `<circle class="turn" cx="-46" r="7"/><circle class="turn" cx="46" r="7"/></g>`
     );
   }).join("");
   return (
