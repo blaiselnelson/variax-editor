@@ -11,6 +11,9 @@ keeps working after Line 6 stops supporting it.
 - **Risk:** it depends on Chromium's WebUSB. The code that touches it is one
   small file (`src/device/webusb.ts`), so a desktop wrapper could replace it.
 - **Nothing from Line 6 is included.** No artwork, firmware or factory sounds.
+  The guitars are original drawings, in `src/app/guitar-art.ts`.
+- **The layout follows Workbench HD:** presets on the left, the guitar with its
+  pickups or strings beside it, bodies below, then the knobs.
 
 ## Steps
 

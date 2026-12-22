@@ -2,7 +2,8 @@
 import type { EditorDocument } from "../editor/document";
 import type { SoundLibrary } from "../editor/sound-library";
 import type { EditablePreset } from "../editor/preset";
-import { presetForm } from "./preset-form";
+import { ART_DEFINITIONS } from "./guitar-art";
+import { presetForm, type FormView } from "./preset-form";
 
 export interface EditorHooks {
   report(error: unknown): void;
@@ -16,9 +17,21 @@ function byId<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
 }
 
+/** Scrolls only the picker, unlike scrollIntoView, which can move the page. */
+function revealChoice(picker: HTMLElement): void {
+  const chosen = picker.querySelector<HTMLElement>("[aria-pressed=true]");
+  if (!chosen) return;
+  const [outer, inner] = [picker.getBoundingClientRect(), chosen.getBoundingClientRect()];
+  picker.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+  picker.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
+}
+
 export class EditorView {
   private doc: EditorDocument | null = null;
   private selected = 0;
+  private view: FormView = { tab: "pickups", pickup: 0 };
+  /** Which choices the pickers were last scrolled to. */
+  private scrolledTo = "";
   private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
   private library: SoundLibrary | null = null;
   private readonly hooks: EditorHooks;
@@ -27,6 +40,7 @@ export class EditorView {
 
   constructor(hooks: EditorHooks) {
     this.hooks = hooks;
+    document.body.insertAdjacentHTML("afterbegin", ART_DEFINITIONS);
     addEventListener("pointerdown", () => (this.pointerDown = true), true);
     for (const type of ["pointerup", "pointercancel"]) {
       addEventListener(type, () => {
@@ -45,6 +59,7 @@ export class EditorView {
   open(doc: EditorDocument): void {
     this.doc = doc;
     this.selected = 0;
+    this.scrolledTo = "";
     doc.library = this.library;
     this.render();
   }
@@ -122,10 +137,15 @@ export class EditorView {
     const index = this.selected;
     const panel = byId("preset");
     const focused = panel.contains(document.activeElement) ? document.activeElement?.id : "";
-    const { copied } = this;
+    const { copied, view } = this;
+    const scrolled = [...panel.querySelectorAll<HTMLElement>(".picker")].map((p) => ({ id: p.id, top: p.scrollTop, left: p.scrollLeft }));
     panel.replaceChildren(
-      ...presetForm(doc, index, {
+      ...presetForm(doc, index, view, {
         change: (edit) => this.step(() => doc.replace(index, edit(doc.presets[index]!))),
+        show: (changes) => {
+          this.view = { ...view, ...changes };
+          this.render();
+        },
         copy: () => {
           this.copied = { preset: doc.presets[index]!, from: doc };
           this.render();
@@ -135,6 +155,13 @@ export class EditorView {
         store: this.hooks.storeAction(doc, index),
       }),
     );
-    if (focused) document.getElementById(focused)?.focus();
+    // Stay where the user scrolled to, but bring the choices of another preset or pickup into view.
+    for (const { id, top, left } of scrolled) document.getElementById(id)?.scrollTo({ top, left, behavior: "instant" });
+    const showing = `${index} ${view.tab} ${view.pickup}`;
+    if (showing !== this.scrolledTo) {
+      this.scrolledTo = showing;
+      for (const picker of panel.querySelectorAll<HTMLElement>(".picker")) revealChoice(picker);
+    }
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
   }
 }

@@ -38,10 +38,15 @@ export function slotPosition(slot: number): { bank: number; pickup: number } {
 const NOTES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const STANDARD = [4, 9, 2, 7, 11, 4]; // E A D G B E
 
+/** The note a string sounds, or the nearest one. Strings count from low E. */
+export function noteName(string: number, semitones: number): string {
+  return NOTES[(((STANDARD[string]! + Math.round(semitones)) % 12) + 12) % 12]!;
+}
+
 /** "D A D G B E", or semitones when a string sits between notes. */
 export function formatTuning(semitones: number[]): string {
   if (semitones.every(Number.isInteger)) {
-    return semitones.map((s, i) => NOTES[(((STANDARD[i]! + s) % 12) + 12) % 12]).join(" ");
+    return semitones.map((s, i) => noteName(i, s)).join(" ");
   }
   return semitones.map((s) => (s > 0 ? `+${s}` : `${s}`)).join(" ");
 }
