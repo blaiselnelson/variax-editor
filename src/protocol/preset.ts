@@ -4,12 +4,28 @@ import { PRESET_BYTES, pitchWordsToSemitones } from "./messages";
 
 const WORDS = PRESET_BYTES / 3;
 
-/** Word positions. docs/PROTOCOL.md has the wider map. */
+/** Word positions. docs/PROTOCOL.md describes them. Per-string groups start at the high E string. */
 export const WORD = {
   flags: 1,
+  tone: 36,
+  shift: 680,
+  filters: 686,
+  shiftDry: 752,
+  shiftWet: 758,
+  /** Four words the guitar fills in with its own version when it stores a preset. */
+  versionStamp: 767,
+  pickupLevel: 771,
   name: 851,
+  volume: 875,
+  pickupCode: 905,
+  pickupBlocks: 911,
+  pickupsOn: 998,
   tuning: 1052,
   tuningOn: 1058,
+  stringLevels: 1059,
+  blendModel: 1066,
+  blendMagnetic: 1067,
+  bodyCode: 1069,
   checksum: WORDS - 1,
 } as const;
 
@@ -30,8 +46,12 @@ export function presetWords(data: Uint8Array): number[] {
   return Array.from({ length: WORDS }, (_, i) => data[i * 3]! | (data[i * 3 + 1]! << 8) | (data[i * 3 + 2]! << 16));
 }
 
+export function presetBytes(words: readonly number[]): Uint8Array {
+  return Uint8Array.from(words.flatMap((w) => [w & 0xff, (w >> 8) & 0xff, w >> 16]));
+}
+
 /** The last word is the sum of all the others, cut to 24 bits. */
-export function presetChecksum(words: number[]): number {
+export function presetChecksum(words: readonly number[]): number {
   return words.slice(0, WORD.checksum).reduce((sum, w) => (sum + w) & 0xffffff, 0);
 }
 
@@ -44,4 +64,18 @@ export function summarizePreset(data: Uint8Array): PresetSummary {
     semitones: pitchWordsToSemitones(words.slice(WORD.tuning, WORD.tuning + 6)),
     pitchShift: (words[WORD.flags]! & PITCH_SHIFT_FLAGS) === PITCH_SHIFT_FLAGS,
   };
+}
+
+/**
+ * Whether the guitar kept what it was sent. It stamps its version into every
+ * preset it stores, which also changes the checksum, so those may differ.
+ */
+export function storedAsSent(sent: Uint8Array, stored: Uint8Array): boolean {
+  const before = presetWords(sent);
+  const after = presetWords(stored);
+  const stamped = (i: number) => i >= WORD.versionStamp && i < WORD.versionStamp + 4;
+  return (
+    presetChecksum(after) === after[WORD.checksum] &&
+    after.every((word, i) => word === before[i] || stamped(i) || i === WORD.checksum)
+  );
 }

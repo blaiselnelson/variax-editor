@@ -127,3 +127,27 @@ export function presetRequests(slot: number): Request<Uint8Array>[] {
   if (!Number.isInteger(slot) || slot < 0 || slot >= PRESET_COUNT) throw new RangeError(`No preset slot ${slot}`);
   return Array.from({ length: PRESET_CHUNKS }, (_, chunk) => presetChunkRequest(slot, chunk));
 }
+
+/** Reply to a write: true for accepted, false for refused. */
+function acknowledgement(msg: Uint8Array): boolean | null {
+  if (isReply(msg, 8, 0x71)) return true;
+  if (isReply(msg, 8, 0x66)) return false;
+  return null;
+}
+
+/** Load a whole preset into the guitar's working memory. Lost when another sound is selected. */
+export function loadPresetRequest(data: Uint8Array): Request<boolean> {
+  if (data.length !== PRESET_BYTES) throw new RangeError("Not a whole preset");
+  const nibbles = Array.from(data).flatMap((byte) => [byte & 0xf, byte >> 4]);
+  return {
+    name: "load preset",
+    bytes: message(0x43, ...encodeWord(PRESET_BYTES / 3), ...encodeWord(0), ...nibbles),
+    parse: acknowledgement,
+  };
+}
+
+/** Store the working memory in a slot, replacing what was there. */
+export function storePresetRequest(slot: number): Request<boolean> {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= PRESET_COUNT) throw new RangeError(`No preset slot ${slot}`);
+  return { name: `store preset ${slot}`, bytes: message(0x61, slot), parse: acknowledgement };
+}

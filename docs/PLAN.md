@@ -16,35 +16,42 @@ keeps working after Line 6 stops supporting it.
 
 | Step | What you get | Done when |
 | --- | --- | --- |
-| 1. Read and back up (this version) | Identify the guitar, list presets and tunings, save a backup | A backup from a real guitar has 60 good checksums and names that match the guitar |
+| 1. Read and back up (built, not tried on a guitar) | Identify the guitar, list presets and tunings, save a backup | A backup from a real guitar has 60 good checksums and names that match the guitar |
 | 2. Live control | Switch models, change tuning, volume and tone; nothing saved | Changes are heard, and disappear on reselecting the model |
-| 3. Restore | Write a backed-up preset to a slot | One preset in a Custom slot is stored, read back identical, and put back |
-| 4. Preset editing | Pickups, volume and tone controls, string levels, tunings, pitch shift | Edits match what Workbench HD writes for the same change |
-| 5. Body and pickup swaps | Build new guitars from the modelled parts | See the open question below |
-| 6. Workbench HD files | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
+| 3. Store (built, switched off, not tried on a guitar) | Write a preset to a slot | One preset in a Custom slot is stored, read back identical, and put back |
+| 4. Preset editing (built, except the items below) | Name, volume, tone, pickups, string levels, tunings, pitch shift | Edits match what Workbench HD writes for the same change |
+| 5. Body and pickup swaps (built for parts in your own presets) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
+| 6. Workbench HD files (built, tested with made-up files only) | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
+
+Next: read the user's own `WB2Base.ast` from their Workbench HD installation.
+It holds every body and pickup, and would also let Workbench HD files be turned
+into presets for the guitar.
+
+Not editable yet: pickup position and angle (units unknown), and the volume and
+tone control parts (which word is which is not settled).
 
 Firmware updates are out of scope: a failed one can brick the guitar.
 
 ## Rules for writing to the guitar
 
-These apply from step 3, where a mistake could damage presets:
+A mistake could damage presets, so:
 
 1. Refuse to store anything until a complete backup of that guitar exists.
-2. Try every new write on a preset in a Custom bank first.
-3. Read the slot back and compare every byte. The guitar acknowledges a store
+2. Store only to the Custom or User banks.
+3. Read the slot back and compare every word, except the version stamp and
+   checksum that the guitar rewrites. The guitar acknowledges a store
    even when it did not happen, so its acknowledgement proves nothing.
 4. Keep the list of allowed messages explicit, as `src/protocol/guard.ts` does
    now, and never add firmware commands to it.
+5. Keep storing switched off until the checks in
+   [HARDWARE_CHECKS.md](HARDWARE_CHECKS.md) pass. `?untested-storing` in the
+   address turns it on for that test.
 
 ## Open questions
 
 - **Do the reads work on real hardware?** The preset read is documented from
   analysis of Workbench HD and firmware 2.23, not from a capture. Step 1
   answers this.
-- **Where do body and pickup sounds come from?** Workbench HD copies them from
-  its own data files, which can't be shipped here. Likely answers are to reuse
-  parts already in the user's own presets, or to read the user's own installed
-  copy of Workbench HD.
 - **How does a store look on the wire?** The sequence is documented (see
   PROTOCOL.md). A capture of Workbench HD saving one preset would confirm it
   before step 3.

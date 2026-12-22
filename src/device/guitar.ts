@@ -5,14 +5,17 @@ import {
   SESSION_ON,
   TUNING_SLOTS,
   identityRequest,
+  loadPresetRequest,
   modelRequest,
   presetRequests,
+  storePresetRequest,
   stringLevelsRequest,
   tuningRequest,
   type Identity,
   type KnobTuning,
 } from "../protocol/messages";
-import { summarizePreset } from "../protocol/preset";
+import { storableSlots } from "../protocol/guard";
+import { storedAsSent, summarizePreset } from "../protocol/preset";
 import { Link, NoReplyError, type TrafficLog, type Transport } from "./link";
 
 const REPLY_TIMEOUT_MS = 5000; // what Workbench HD allows
@@ -47,6 +50,7 @@ export class Guitar {
   readonly info: GuitarInfo;
   readonly simulated: boolean;
   private readonly link: Link;
+  private backedUp = false;
 
   private constructor(link: Link, info: GuitarInfo) {
     this.link = link;
@@ -89,7 +93,34 @@ export class Guitar {
       presets.push(data);
       onPreset(slot, data);
     }
+    this.backedUp = presets.every((data) => summarizePreset(data).checksumOk);
     return { presets, stringLevels: await optional(this.link.request(stringLevelsRequest, REPLY_TIMEOUT_MS)) };
+  }
+
+  /** Slots that may be stored to: none until this guitar has been read completely and cleanly. */
+  get storableSlots(): number[] {
+    return this.backedUp ? storableSlots(this.info.modelType) : [];
+  }
+
+  /**
+   * Replace a stored preset. UNTESTED on a real guitar. The guitar says yes
+   * even when it stored nothing, so the slot is always read back and compared.
+   */
+  async storePreset(slot: number, data: Uint8Array): Promise<void> {
+    const slots = this.storableSlots;
+    if (!slots.includes(slot)) throw new Error("This slot can't be stored to.");
+    if (!(await this.link.requestStore(loadPresetRequest(data), REPLY_TIMEOUT_MS, slots))) {
+      throw new Error("The guitar refused the preset. Nothing was stored.");
+    }
+    try {
+      await this.link.requestStore(storePresetRequest(slot), REPLY_TIMEOUT_MS, slots);
+    } catch (error) {
+      // It may have been stored even though the reply got lost: read it to find out.
+      if (!(error instanceof NoReplyError)) throw error;
+    }
+    if (!storedAsSent(data, await this.readPreset(slot, new AbortController().signal))) {
+      throw new Error("The guitar didn't store the preset as sent. Your backup still has the original.");
+    }
   }
 
   close(): Promise<void> {

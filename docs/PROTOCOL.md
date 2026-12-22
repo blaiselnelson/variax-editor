@@ -10,6 +10,8 @@ What this app relies on, where it comes from, and how sure we are. Sources:
 
 The two were worked out separately and agree wherever they overlap: the
 address of the name, the string tuning, the tuning switch and the pitch flags.
+The 60 pitch filter words in [P]'s capture also have the same SHA-256 as the
+defaults that [W] found inside Workbench HD.
 
 ## USB
 
@@ -18,7 +20,7 @@ bytes in packets of up to 32, out on endpoint `01`, in on `82`. The first
 message after connecting can be lost, so the identity request is repeated until
 answered. The interface answers that one itself, even with the guitar off. [P]
 
-## Messages this version sends
+## Messages that only read
 
 Line 6 messages start `F0 00 01 0C 07 05` and end `F7`. Only the body is shown.
 
@@ -31,7 +33,8 @@ Line 6 messages start `F0 00 01 0C 07 05` and end `F7`. Only the body is shown.
 | `57` | Guitar-wide string levels | Six words | [W] |
 | `21` slot start end | Bytes of a stored preset, 0-59 | Below | [W] |
 
-`src/protocol/guard.ts` blocks anything else. It compares whole messages,
+`src/protocol/guard.ts` blocks anything else, apart from the two storing
+messages below, which have a separate check. It compares whole messages,
 because `18 55` *changes* the guitar type and an unchecked slot or range could
 read past the end of a table.
 
@@ -62,28 +65,43 @@ send. An older guitar will identify itself but not answer the preset read.
 | Word | Contents |
 | --- | --- |
 | 1 | Flags. Pitch shift is on when both bits of `080010` are set [P] [W] |
-| 36 | Saved tone position |
+| 36 | Saved tone: low byte is position / 255; bit 8 set means not saved |
 | 680-685 | Pitch shift per string |
 | 686-751 | Pitch shift filters |
 | 752-763 | Pitch shift mix per string: dry, then wet [P] [W] |
-| 771-773 | Pickup levels |
+| 771-773 | Pickup levels, scaled by 1/16 |
 | 851-856 | Name [P] [W] |
-| 875 | Preset volume |
+| 875 | Preset volume, scaled by 1/2 |
 | 905-997 | Three pickup models |
-| 998 | Which pickups are on |
+| 998 | Which pickups are on: 1, 2, 3, then 4 = 1+2, 5 = 1+3, 6 = 2+3 |
+| 767-770 | Version stamp, rewritten by the guitar on store |
 | 999-1005 | Volume and tone control parts |
 | 1011-1022 | Pickup position and angle |
 | 1052-1057 | String tuning [P] [W] |
 | 1058 | String tuning on or off [P] [W] |
 | 1059-1064 | String levels |
+| 1066-1067 | Blend: modelled sound, then magnetic pickups |
 | 1069 | Body model |
 | 1091 | Checksum: sum of all other words, cut to 24 bits |
 
 The rest comes from the body model and isn't decoded.
 
-## Storing a preset (not implemented)
+Levels are linear gains, where 2^23 is 1.0 before the scaling noted above.
+Values for each string run from high E to low E.
 
-Recorded for later. Workbench HD writes all 1,092 words to the guitar's working
-copy with `43`, waits for `71`, sends `61` slot to store it, waits for `71`,
-then reads the checksum back with `21`. The guitar also sends `71` when it
-refused to store. [W]
+## Storing a preset (switched off, not tried on a guitar)
+
+1. `43`, count `1092`, offset `0`, then every word: 6,572 bytes. This fills the
+   guitar's working copy. It answers `71`, or `66` if it refuses.
+2. `61` slot stores the working copy. It answers `71` **even when it stored
+   nothing**, so this app reads the slot back.
+
+The guitar rewrites words 767-770 and the checksum as it stores. [W]
+
+## Workbench HD files
+
+IFF files with big-endian values: `FORM WB2P` is a preset (`.whd`), `WB2K` a
+bank of 5 (`.bnk`) and `WB2B` a bundle of 12 banks (`.bun`). A preset has one
+`LIST` per group of settings, holding `PARM` chunks of index, type (0 integer,
+1 float) and value. Its name is `INAM` in `LIST META`. This app changes only the
+values that were edited and keeps every other byte. [W]

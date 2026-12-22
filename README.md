@@ -3,14 +3,23 @@
 An open-source editor for Line 6 Variax HD guitars: James Tyler Variax, Variax
 Standard and Shuriken. The goal is a full replacement for Workbench HD.
 
-**This first version only reads.** It identifies the guitar, shows its tuning
-knob and all 60 stored presets, and saves a backup file. It can't change
-anything stored on the guitar. It has been tested against a simulated guitar
-and real captured messages, but not yet on a real instrument.
+It can:
+
+- identify the guitar and back up all 60 presets;
+- edit presets from a backup: name, volume, tone, pickups, string levels,
+  tuning and pitch shift, and swap bodies and pickups between presets;
+- open, edit and save Workbench HD files (`.whd`, `.bnk` and `.bun`).
+
+**It has not been tested on a real guitar yet**, only against a simulated one
+and captured messages. Storing presets on the guitar is therefore switched off.
+[docs/HARDWARE_CHECKS.md](docs/HARDWARE_CHECKS.md) lists what needs checking.
 
 ## Use it
 
-You need Chrome or Edge on a computer (Safari and Firefox can't reach USB
+To edit a file, build the page as below, open it and click **Open a file**.
+No guitar is needed.
+
+To read a guitar you need Chrome or Edge on a computer (Safari and Firefox can't reach USB
 devices) and the Line 6 Variax USB Interface. No Line 6 software or driver is
 needed.
 

@@ -1,5 +1,5 @@
 /** Request-and-reply conversation with the guitar over any byte transport. */
-import { assertReadOnly } from "../protocol/guard";
+import { assertReadOnly, assertStore } from "../protocol/guard";
 import type { Request } from "../protocol/messages";
 import { SysexParser } from "../protocol/sysex-parser";
 
@@ -42,16 +42,32 @@ export class Link {
     void this.receive();
   }
 
-  /** The only place that writes to the guitar. */
+  /** Send a read-only message that has no reply. */
   async send(message: Uint8Array): Promise<void> {
     assertReadOnly(message);
+    await this.transmit(message);
+  }
+
+  /** Send a read-only request and wait for its reply. One at a time. */
+  async request<T>(request: Request<T>, timeoutMs: number): Promise<T> {
+    assertReadOnly(request.bytes);
+    return this.exchange(request, timeoutMs);
+  }
+
+  /** Send a message that changes the guitar, limited to storing presets in the given slots. */
+  async requestStore<T>(request: Request<T>, timeoutMs: number, slots: readonly number[]): Promise<T> {
+    assertStore(request.bytes, slots);
+    return this.exchange(request, timeoutMs);
+  }
+
+  /** The only place that writes to the guitar. Callers must have checked the message. */
+  private async transmit(message: Uint8Array): Promise<void> {
     if (this.failure) throw this.failure;
     this.log("out", message);
     await this.transport.write(message);
   }
 
-  /** Send a request and wait for its reply. One at a time. */
-  async request<T>(request: Request<T>, timeoutMs: number): Promise<T> {
+  private async exchange<T>(request: Request<T>, timeoutMs: number): Promise<T> {
     if (this.waiter) throw new Error("Another request is still waiting for its reply");
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reply = new Promise<T>((resolve, reject) => {
@@ -66,7 +82,7 @@ export class Link {
     });
     try {
       // Watch both, so a reply that fails while the send is stuck is not lost.
-      const [, value] = await Promise.all([this.send(request.bytes), reply]);
+      const [, value] = await Promise.all([this.transmit(request.bytes), reply]);
       return value;
     } finally {
       clearTimeout(timer);
