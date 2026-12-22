@@ -77,7 +77,7 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .stage { background: radial-gradient(circle at 50% 60%, var(--stage-light), var(--stage)); border-radius: 8px; padding: 0.75rem 0.5rem 0.5rem; text-align: center; }
 #preset .stage h3 { margin: 0 0 0.5rem; }
 .guitar { display: block; width: 100%; max-height: 27rem; }
-.strings { pointer-events: none; }
+.strings { pointer-events: none; filter: drop-shadow(0.7px 0.7px 0.4px rgb(0 0 0 / 0.6)); }
 .spot { cursor: pointer; outline: none; }
 .spot.off .part { opacity: 0.4; }
 .ring { fill: transparent; stroke: transparent; stroke-width: 3; }
@@ -104,7 +104,7 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .bodies .tile { flex: 0 0 6rem; }
 .bodies svg { height: 6rem; }
 
-.knobs { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: flex-end; justify-content: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.knobs { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: flex-start; justify-content: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .knob { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
 .knob-label { font-weight: 600; font-size: 0.875rem; }
 .knob-value { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); }
@@ -120,7 +120,7 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .knob.small .dial { width: 2.1rem; height: 2.1rem; }
 .knob.small input { width: 4rem; }
 .tone { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; font-size: 0.875rem; }
-.tone.unused { max-width: 12rem; text-align: center; }
+.tone.unused { align-self: center; max-width: 12rem; text-align: center; }
 
 .fretboard { display: grid; grid-template-columns: 2.25rem minmax(8rem, 1fr) 4.5rem auto; align-items: center; gap: 0 0.6rem; margin-top: 0.75rem; }
 .fretboard .heading { color: var(--muted); font-size: 0.8125rem; font-weight: 600; margin-bottom: 0.25rem; }
