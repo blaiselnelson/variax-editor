@@ -3,21 +3,25 @@
   --panel: light-dark(#ffffff, #232528);
   --text: light-dark(#1f2124, #e9e8e5);
   --muted: light-dark(#5c6066, #a4a7ac);
-  --line: light-dark(#dddbd5, #383b40);
+  --line: light-dark(#dddbd5, #44484e);
   --accent: light-dark(#0f5c56, #6fc7bd);
   --on-accent: light-dark(#ffffff, #10211f);
-  --stage: light-dark(#c9c3b6, #15171a);
-  --stage-light: light-dark(#efebe2, #3a3e44);
-  --cap: light-dark(#33373c, #4b5057);
+  --stage: light-dark(#c9c3b6, #2b2f34);
+  --stage-light: light-dark(#efebe2, #636a73);
+  --cap: light-dark(#33373c, #596069);
+  /* A light rim, so that black pickups and dark wood stand out from a dark page. */
+  --rim: light-dark(transparent, rgb(255 255 255 / 0.85));
   --ring: #35d0c0;
   --marker: #6fdccf;
   --bad: light-dark(#a3261c, #ff9d92);
-  color-scheme: light dark;
+  color-scheme: dark;
   font: 16px/1.5 system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
 }
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
+#theme { float: right; }
 [hidden] { display: none !important; }
 body { margin: 0; }
 main { max-width: 82rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
@@ -88,7 +92,8 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .bench { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); gap: 1.25rem; margin-top: 1rem; align-items: start; }
 .stage { background: radial-gradient(circle at 50% 60%, var(--stage-light), var(--stage)); border-radius: 8px; padding: 0.75rem 0.5rem 0.5rem; text-align: center; }
 #preset .stage h3 { margin: 0 0 0.5rem; }
-.guitar { display: block; width: 100%; max-height: 27rem; }
+.guitar { display: block; width: 100%; max-height: 27rem; filter: drop-shadow(0 0 0.7px var(--rim)) drop-shadow(0 0 0.5px var(--rim)); }
+.spot .part { filter: drop-shadow(0 0 0.8px var(--rim)) drop-shadow(0 0 0.8px var(--rim)); }
 .strings { pointer-events: none; filter: drop-shadow(0.7px 0.7px 0.4px rgb(0 0 0 / 0.6)); }
 .spot { outline: none; }
 .spot.off .part { opacity: 0.4; }
@@ -104,7 +109,7 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .tile:hover { background: var(--bg); }
 .tile[aria-pressed="true"] { border-color: var(--accent); background: var(--bg); }
 .tile .art { display: block; width: 100%; }
-.tile svg { display: block; width: 100%; }
+.tile svg { display: block; width: 100%; filter: drop-shadow(0 0 0.7px var(--rim)) drop-shadow(0 0 0.5px var(--rim)); }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .card .tile { width: 100%; flex: 1; }

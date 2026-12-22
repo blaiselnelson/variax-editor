@@ -3,7 +3,7 @@
 An open-source editor for Line 6 Variax HD guitars: James Tyler Variax, Variax
 Standard and Shuriken. The goal is a full replacement for Workbench HD.
 
-![The editor, showing a guitar with its pickups, a row of bodies and knobs](docs/screenshot.png)
+![The editor, showing a guitar with its pickups, a row of bodies and knobs, in dark mode](docs/screenshot.png)
 
 It can:
 
@@ -21,6 +21,8 @@ and captured messages. Storing presets on the guitar is therefore switched off.
 [docs/HARDWARE_CHECKS.md](docs/HARDWARE_CHECKS.md) lists what needs checking.
 
 ## Use it
+
+The page is dark. **Light mode**, at the top right, changes that and is remembered.
 
 To edit a file, build the page as below, open it and click **Open a file**.
 No guitar is needed.

@@ -3,12 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Here and not in the app, so that a light page doesn't start with a dark flash.
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("variax-editor-theme") ?? "dark";
+      } catch {}
+    </script>
     <title>Variax Editor</title>
   </head>
   <body>
     <main>
       <header>
+        <button id="theme"></button>
         <h1>Variax Editor</h1>
         <p>Back up a Variax HD guitar and edit its presets. <span id="write-state">Saving to the guitar is switched off.</span></p>
       </header>
