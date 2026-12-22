@@ -3,28 +3,42 @@
  * strings beside it, a row of bodies below, then the knobs. Rebuilt after every
  * change, so it always shows what is stored.
  */
+import { PICKUPS, usualParts } from "../editor/catalog";
 import type { EditorDocument } from "../editor/document";
 import type { EditablePreset } from "../editor/preset";
 import {
-  LIMITS, NAME_LENGTH, PARTS, PICKUP_NAMES, STRING_NAMES, TWELVE_STRING, sameValues,
-  type PartSetting, type PickupSettings, type Settings,
+  LIMITS, NAME_LENGTH, PARTS, PICKUP_NAMES, STRING_NAMES, TWELVE_STRING, moveTogether,
+  type Limits, type PartSetting, type PerString, type PickupSettings, type Settings,
 } from "../editor/settings";
 import { noteName } from "../protocol/models";
 import { button, checkbox, choice, drawing, field, knob, make, numberInput, stringLane, table } from "./controls";
 import { bodyThumbnail, guitarSvg, pickupThumbnail } from "./guitar-art";
 import { movablePickup } from "./movable-pickup";
+import { BUILT_IN_TUNINGS, findTuning, type Tuning } from "./tunings";
 
 /** What is on show. Kept between presets, and not part of the file. */
 export interface FormView {
   tab: "pickups" | "strings" | "pots";
   /** Counted from the bridge, as in the file. */
   pickup: number;
+  /** Changes go to all five presets of the bank. */
+  bankLink: boolean;
+  /** Which settings change for all six strings together. */
+  linked: readonly StringSetting[];
 }
+type StringSetting = "tuning" | "level" | "cents" | "mix";
 
 export interface PresetActions {
-  /** Applies a change and redraws, or reports why it isn't possible. */
+  /** Applies a change, to the whole bank when that is linked, or reports why it isn't possible. */
   change(edit: (preset: EditablePreset) => EditablePreset): void;
+  /** Names stay separate, also when the bank is linked. */
+  rename(name: string): void;
   show(view: Partial<FormView>): void;
+  select(index: number): void;
+  /** The user's own. */
+  tunings: readonly Tuning[];
+  saveTuning(name: string, semitones: readonly number[]): void;
+  deleteTuning(name: string): void;
   copy(): void;
   /** null while nothing is copied. */
   paste: (() => void) | null;
@@ -37,20 +51,6 @@ export interface PresetActions {
 const UNKNOWN_PART = "Not recognised";
 /** Pickups as they sit under the strings, neck first. */
 const NECK_FIRST = [2, 1, 0];
-
-const TUNINGS: readonly [name: string, semitones: readonly number[]][] = [
-  ["Standard", [0, 0, 0, 0, 0, 0]],
-  ["Drop D", [-2, 0, 0, 0, 0, 0]],
-  ["Half step down", [-1, -1, -1, -1, -1, -1]],
-  ["Whole step down", [-2, -2, -2, -2, -2, -2]],
-  ["Drop C", [-4, -2, -2, -2, -2, -2]],
-  ["Baritone", [-5, -5, -5, -5, -5, -5]],
-  ["DADGAD", [-2, 0, 0, 0, -2, -2]],
-  ["Open D", [-2, 0, 0, -1, -2, -2]],
-  ["Open E", [0, 2, 2, 1, 0, 0]],
-  ["Open G", [-2, -2, 0, 0, 0, -2]],
-  ["Open A", [0, 0, 2, 2, 2, 0]],
-];
 
 /** Pitch shift as Workbench HD shows it: an octave or not, then cents around that. */
 function splitShift(semitones: number): { octave: boolean; cents: number } {
@@ -77,14 +77,16 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
     button("Undo all changes to this preset", actions.revert),
   );
   if (actions.store) buttons.append(button("Store on guitar (untested)", actions.store, "danger"));
+  const strip = bankStrip(doc, index, view, actions);
   if (preset.locked) {
-    return [make("h2", {}, settings.name || "Unnamed preset"), make("p", { className: "bad" }, preset.locked), buttons];
+    return [...strip, make("h2", {}, settings.name || "Unnamed preset"), make("p", { className: "bad" }, preset.locked), buttons];
   }
 
   const name = make("input", { id: "name", ariaLabel: "Name", maxLength: NAME_LENGTH, value: settings.name });
-  name.addEventListener("change", () => update({ name: name.value.trim() }));
+  name.addEventListener("change", () => actions.rename(name.value.trim()));
 
   return [
+    ...strip,
     make("div", { className: "preset-bar" }, name, buttons),
     make(
       "div",
@@ -102,7 +104,7 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
         ),
         ...(view.tab === "pickups"
           ? pickupPanel(doc, preset, view, actions, change)
-          : view.tab === "strings" ? stringPanel(doc, settings, change) : potPanel(settings, change)),
+          : view.tab === "strings" ? stringPanel(doc, settings, view, actions, change) : potPanel(settings, change)),
       ),
     ),
     ...bodyRow(doc, preset, actions),
@@ -127,6 +129,42 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
       }),
     ),
   ];
+}
+
+/** The five positions of the pickup switch, in the order of the preset list. */
+function bankStrip(doc: EditorDocument, index: number, view: FormView, actions: PresetActions): Node[] {
+  const bank = doc.bankOf(index);
+  if (bank.length === 1) return [];
+  const positions = bank.map((i) => {
+    const { pickup } = doc.location(i);
+    return choice(`position-${i}`, "position", i === index, () => actions.select(i),
+      make("span", { className: "slot" }, String(pickup ?? i + 1)), doc.presets[i]!.settings.name || "Unnamed");
+  });
+  return [
+    make(
+      "div",
+      { id: "strip", className: view.bankLink ? "strip linked" : "strip", role: "group", ariaLabel: "Pickup switch positions" },
+      choice("bank-link", "link", view.bankLink, () => actions.show({ bankLink: !view.bankLink }), "Bank Link"),
+      ...positions,
+    ),
+    ...(view.bankLink
+      ? [make("p", { className: "hint" }, "Changes go to all five presets. Names, pasting and undoing a preset's changes stay separate.")]
+      : []),
+  ];
+}
+
+/** Switches a setting between one string and all six. */
+function stringLink(setting: StringSetting, label: string, view: FormView, actions: PresetActions): HTMLElement {
+  const on = view.linked.includes(setting);
+  const link = choice(`link-${setting}`, "link", on, () =>
+    actions.show({ linked: on ? view.linked.filter((s) => s !== setting) : [...view.linked, setting] }), "Link");
+  link.ariaLabel = `Link ${label} of all strings`;
+  return link;
+}
+
+/** The values after string `i` is set, moving the others along when they are linked. */
+function setString(view: FormView, setting: StringSetting, values: PerString, i: number, value: number, limits: Limits): PerString {
+  return view.linked.includes(setting) ? moveTogether(values, i, value, limits, setting === "tuning") : values.with(i, value);
 }
 
 type Change = (edit: (current: Settings) => Partial<Settings>) => void;
@@ -245,77 +283,103 @@ function potPanel(settings: Settings, change: Change): Node[] {
     select.addEventListener("change", () => change((current) => ({ parts: { ...current.parts, [part]: Number(select.value) } })));
     return make("label", {}, make("span", {}, label), select);
   };
+  const defaults = make("select", { id: "usual-parts" }, new Option("Choose a pickup", "", true, true));
+  for (const { name } of [...PICKUPS].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (usualParts(name)) defaults.append(new Option(name));
+  }
+  defaults.addEventListener("change", () => change((current) => ({ parts: { ...current.parts, ...usualParts(defaults.value) } })));
   const control = (name: string, ...menus: Node[]) => make("div", { className: "pot" }, make("h3", {}, `${name} control`), ...menus);
   return [
+    make("p", { className: "field" }, make("label", {}, "Use the usual parts for", defaults)),
     control("Volume", menu("Resistance", "Volume", "volumeResistance"), menu("Taper", "Volume", "volumeTaper")),
     control("Tone", menu("Resistance", "Tone", "toneResistance"), menu("Capacitance", "Tone", "toneCapacitance")),
     make("p", { className: "hint" }, "These are the electronic parts of the modelled guitar. They change how its volume and tone knobs sound."),
   ];
 }
 
-function stringPanel(doc: EditorDocument, settings: Settings, change: Change): Node[] {
+function stringPanel(doc: EditorDocument, settings: Settings, view: FormView, actions: PresetActions, change: Change): Node[] {
   // Moving a string means wanting to hear it, so that also switches the tuning on.
   const tune = (tuning: (current: readonly number[]) => readonly number[]) =>
     change((current) => ({ tuning: tuning(current.tuning), tuningOn: true }));
-  const known = TUNINGS.find(([, semitones]) => sameValues(semitones, settings.tuning))?.[0];
+  const own = findTuning(actions.tunings, settings.tuning);
+  const known = own ?? findTuning(BUILT_IN_TUNINGS, settings.tuning);
   const menu = make("select", { id: "tuning-preset", ariaLabel: "Tuning" });
   if (!known) menu.append(new Option("Custom", "", true, true));
-  for (const [name] of TUNINGS) menu.append(new Option(name, name, false, name === known));
+  const options = (tunings: readonly Tuning[]) => tunings.map((t) => new Option(t.name, t.name, false, t === known));
+  menu.append(...options(BUILT_IN_TUNINGS));
+  if (actions.tunings.length) menu.append(make("optgroup", { label: "Your tunings" }, ...options(actions.tunings)));
   menu.addEventListener("change", () => {
-    const chosen = TUNINGS.find(([name]) => name === menu.value);
-    if (chosen) tune(() => chosen[1]);
+    const chosen = [...BUILT_IN_TUNINGS, ...actions.tunings].find((t) => t.name === menu.value);
+    if (chosen) tune(() => chosen.semitones);
   });
+  const newName = make("input", { id: "tuning-name", ariaLabel: "Name for this tuning", placeholder: "Name this tuning", maxLength: 30 });
+  const save = () => actions.saveTuning(newName.value.trim(), settings.tuning);
+  newName.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") save();
+  });
+  const manage = own
+    ? [button("Delete tuning", () => actions.deleteTuning(own.name))]
+    : known ? [] : [newName, button("Save tuning", save)];
 
   const rows = STRING_NAMES.map((string, i) => {
     const semitones = settings.tuning[i]!;
-    const set = (value: number) => tune((current) => current.with(i, value));
+    const set = (value: number) => tune((current) => setString(view, "tuning", current, i, value, LIMITS.tuning));
     return [
       make("span", { className: "note", title: `${string} string` }, noteName(i, semitones)),
       stringLane(i, string, semitones, LIMITS.tuning, settings.pitchShiftOn, set),
       numberInput(`tuning-${i}`, `${string} tuning in semitones`, semitones, LIMITS.tuning, set),
       knob({
         id: `level-${i}`, label: `${string} level`, unit: "%", value: settings.stringLevels[i]!, limits: LIMITS.percent, small: true,
-        set: (level) => change((current) => ({ stringLevels: current.stringLevels.with(i, level) })),
+        set: (level) => change((current) => ({ stringLevels: setString(view, "level", current.stringLevels, i, level, LIMITS.percent) })),
       }),
     ];
   });
-  const heading = (text: string) => make("span", { className: "heading" }, text);
+  const heading = (...content: (Node | string)[]) => make("span", { className: "heading" }, ...content);
   return [
     make(
       "div",
       { className: "field" },
       make("label", {}, checkbox("tuning-on", "Use this preset's own tuning", settings.tuningOn, (tuningOn) => change(() => ({ tuningOn }))), "Own tuning"),
       menu,
+      ...manage,
     ),
     make(
       "div",
       { className: settings.tuningOn ? "fretboard" : "fretboard unused" },
-      heading("Note"), heading("Semitones from standard"), heading(""), heading("Volume, %"),
+      heading("Note"), heading("Semitones from standard", stringLink("tuning", "tuning", view, actions)), heading(""),
+      heading("Volume, %", stringLink("level", "volume", view, actions)),
       // The low string goes at the bottom, as when looking down at your own guitar.
       ...rows.reverse().flat(),
     ),
-    ...pitchShift(doc, settings, change),
+    ...pitchShift(doc, settings, view, actions, change),
   ];
 }
 
-function pitchShift(doc: EditorDocument, settings: Settings, change: Change): Node[] {
-  const setShift = (string: number, edit: (shift: { octave: boolean; cents: number }) => { octave: boolean; cents: number }) =>
-    change((current) => {
-      const { octave, cents } = edit(splitShift(current.pitchShift[string]!));
-      return { pitchShift: current.pitchShift.with(string, joinShift(octave, cents)) };
-    });
+function pitchShift(doc: EditorDocument, settings: Settings, view: FormView, actions: PresetActions, change: Change): Node[] {
   const rows = STRING_NAMES.map((string, i) => {
     const shift = splitShift(settings.pitchShift[i]!);
     return [
       string,
       checkbox(`octave-${i}`, `${string} octave up`, shift.octave, (octave) =>
-        setShift(i, ({ cents }) => ({ octave, cents: octave ? Math.min(0, cents) : cents })),
+        change((current) => {
+          const { cents } = splitShift(current.pitchShift[i]!);
+          return { pitchShift: current.pitchShift.with(i, joinShift(octave, octave ? Math.min(0, cents) : cents)) };
+        }),
       ),
       numberInput(`cents-${i}`, `${string} shift in cents`, shift.cents, LIMITS.shiftCents, (cents) =>
-        setShift(i, ({ octave }) => ({ octave, cents })),
+        change((current) => {
+          const shifts = current.pitchShift.map(splitShift);
+          const all = setString(view, "cents", shifts.map((s) => s.cents), i, cents, LIMITS.shiftCents);
+          return {
+            pitchShift: all.map((c, string) => {
+              const { octave } = shifts[string]!;
+              return joinShift(octave, octave && string !== i ? Math.min(0, c) : c); // an octave can't be raised further
+            }),
+          };
+        }),
       ),
       numberInput(`mix-${i}`, `${string} shift mix in percent`, settings.pitchShiftMix[i]!, LIMITS.percent, (mix) =>
-        change((current) => ({ pitchShiftMix: current.pitchShiftMix.with(i, mix) })),
+        change((current) => ({ pitchShiftMix: setString(view, "mix", current.pitchShiftMix, i, mix, LIMITS.percent) })),
       ),
     ];
   });
@@ -328,6 +392,9 @@ function pitchShift(doc: EditorDocument, settings: Settings, change: Change): No
       ),
       button("Set up a 12-string", () => change(() => ({ pitchShiftOn: true, ...TWELVE_STRING }))),
     ),
-    ...(settings.pitchShiftOn ? [table(["String", "Octave", "Cents", "Mix, %"], rows.reverse())] : []),
+    ...(settings.pitchShiftOn ? [table(
+          [["String"], ["Octave"], ["Cents", stringLink("cents", "cents", view, actions)], ["Mix, %", stringLink("mix", "mix", view, actions)]],
+          rows.reverse(),
+        )] : []),
   ];
 }

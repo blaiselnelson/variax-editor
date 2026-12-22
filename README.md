@@ -11,6 +11,7 @@ It can:
 - edit presets from a backup on a drawing of the guitar: name, volume, tone, string levels, tuning and
   pitch shift, and swap bodies and pickups between presets;
 - move and turn pickups, and change how they are wired and the parts behind the volume and tone knobs;
+- change all five presets of a bank, or all six strings, together, and save your own tunings in the browser;
 - open, edit and save Workbench HD files (`.whd`, `.bnk` and `.bun`);
 - load all 24 bodies and 34 pickups from your own copy of Workbench HD, use
   them in a backup, and turn Workbench HD presets into guitar presets.

@@ -4,6 +4,7 @@ import type { SoundLibrary } from "../editor/sound-library";
 import type { EditablePreset } from "../editor/preset";
 import { ART_DEFINITIONS } from "./guitar-art";
 import { presetForm, type FormView } from "./preset-form";
+import { SavedTunings } from "./tunings";
 
 export interface EditorHooks {
   report(error: unknown): void;
@@ -29,7 +30,8 @@ function revealChoice(picker: HTMLElement): void {
 export class EditorView {
   private doc: EditorDocument | null = null;
   private selected = 0;
-  private view: FormView = { tab: "pickups", pickup: 2 };
+  private view: FormView = { tab: "pickups", pickup: 2, bankLink: false, linked: [] };
+  private readonly tunings = new SavedTunings();
   /** Which choices the pickers were last scrolled to. */
   private scrolledTo = "";
   private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
@@ -59,6 +61,7 @@ export class EditorView {
   open(doc: EditorDocument): void {
     this.doc = doc;
     this.selected = 0;
+    this.view = { ...this.view, bankLink: false };
     this.scrolledTo = "";
     doc.library = this.library;
     this.render();
@@ -103,6 +106,13 @@ export class EditorView {
     if (!this.pointerDown) setTimeout(() => this.render());
   }
 
+  private select(index: number): void {
+    // Bank Link must not carry over to a bank it wasn't switched on for.
+    if (!this.doc?.bankOf(this.selected).includes(index)) this.view = { ...this.view, bankLink: false };
+    this.selected = index;
+    this.render();
+  }
+
   private renderList(doc: EditorDocument): void {
     const list = byId("preset-list");
     const { scrollTop } = list;
@@ -121,8 +131,7 @@ export class EditorView {
         const mark = preset.locked ? "Damaged" : doc.isEdited(index) ? "Edited" : "";
         item.append(slot, span("", preset.settings.name || "Unnamed"), span("mark", mark));
         item.addEventListener("click", () => {
-          this.selected = index;
-          this.render();
+          this.select(index);
           byId(`preset-${index}`).focus();
         });
         if (bank === lastBank) return [item];
@@ -141,7 +150,20 @@ export class EditorView {
     const scrolled = [...panel.querySelectorAll<HTMLElement>(".picker")].map((p) => ({ id: p.id, top: p.scrollTop, left: p.scrollLeft }));
     panel.replaceChildren(
       ...presetForm(doc, index, view, {
-        change: (edit) => this.step(() => doc.replace(index, edit(doc.presets[index]!))),
+        change: (edit) =>
+          this.step(() => {
+            const targets = this.view.bankLink ? doc.bankOf(index).filter((i) => !doc.presets[i]!.locked) : [index];
+            doc.replaceAll(new Map(targets.map((i) => [i, edit(doc.presets[i]!)])));
+          }),
+        rename: (name) =>
+          this.step(() => {
+            const preset = doc.presets[index]!;
+            doc.replace(index, preset.withSettings({ ...preset.settings, name }));
+          }),
+        select: (other) => this.select(other),
+        tunings: this.tunings.all,
+        saveTuning: (name, semitones) => this.step(() => this.tunings.add(name, semitones)),
+        deleteTuning: (name) => this.step(() => this.tunings.remove(name)),
         show: (changes) => {
           this.view = { ...view, ...changes };
           this.render();

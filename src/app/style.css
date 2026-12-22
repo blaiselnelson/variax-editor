@@ -71,6 +71,18 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--acce
 select { max-width: 100%; }
 label { display: inline-flex; align-items: center; gap: 0.4rem; }
 
+.strip { display: flex; gap: 0.25rem; margin-bottom: 1rem; overflow-x: auto; }
+.strip:has(+ .hint) { margin-bottom: 0.25rem; }
+.strip + .hint { margin-bottom: 1rem; }
+.position { flex: 1 0 6.5rem; padding: 0.4rem; border-width: 2px; font-size: 0.875rem; }
+.position .slot { margin-right: 0.4rem; color: var(--muted); }
+.strip.linked .position { border-color: var(--accent); }
+.position[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.position[aria-pressed="true"] .slot { color: inherit; }
+.link { padding: 0.1rem 0.5rem; font-size: 0.8125rem; font-weight: 400; white-space: nowrap; }
+.link[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.heading .link, th .link { margin-left: 0.4rem; }
+#tuning-name { width: 10rem; }
 .preset-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 #name { font-size: 1.25rem; font-weight: 600; width: 15rem; max-width: 100%; }
 .bench { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); gap: 1.25rem; margin-top: 1rem; align-items: start; }

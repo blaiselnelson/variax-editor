@@ -74,3 +74,31 @@ export const PICKUPS: readonly PartName[] = [
   { workbenchId: 0x03118108, code: 11101, name: "89 Bridge" },
   { workbenchId: 0x03118109, code: 12702, name: "Wide Range Humbucker Neck" },
 ];
+
+/** Places in the lists of PARTS, in settings.ts. */
+export interface UsualParts {
+  readonly volumeResistance: number;
+  readonly volumeTaper: number;
+  readonly toneResistance: number;
+  readonly toneCapacitance: number;
+}
+
+const usual = (volumeResistance: number, toneResistance: number, toneCapacitance: number): UsualParts => ({
+  volumeResistance, volumeTaper: 0, toneResistance, toneCapacitance,
+});
+
+/** By the start of the pickup's name. */
+const USUAL_PARTS: readonly [name: string, parts: UsualParts][] = [
+  ["T-Model", usual(3, 3, 4)],
+  ["Wide Range", usual(3, 3, 4)],
+  ["Spank", usual(3, 3, 5)],
+  ["Sitar", usual(3, 3, 5)],
+  ["Toaster", usual(5, 4, 5)],
+  ["Lipgloss", usual(5, 5, 6)],
+  ...["Dogear", "Jazz", "Lester", "Mini", "R-Billy", "Semi", "Special"].map((name) => [name, usual(5, 5, 4)] as [string, UsualParts]),
+];
+
+/** The volume and tone parts that go with a pickup, or undefined for the 89s, which no factory preset uses. */
+export function usualParts(pickup: string): UsualParts | undefined {
+  return USUAL_PARTS.find(([name]) => pickup.startsWith(name))?.[1];
+}

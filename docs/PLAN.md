@@ -31,11 +31,17 @@ open it. Never add that file, or anything from it, to this project.
 
 Workbench HD also has these, and this app doesn't yet:
 
-- a strip that shows the five presets of a bank, and Bank Link, which changes
-  all five together;
-- linked strings, which change together;
-- your own saved tunings;
-- a menu that loads a pickup's usual volume and tone parts.
+- moving presets by dragging them in the list;
+- reading and changing the tunings on the guitar's own tuning knob, which needs
+  a guitar to test;
+- saved Parallel Pitch settings.
+
+Choices made here that Workbench HD may not share: linked strings move by the
+same amount, Bank Link leaves names alone and switches off when you leave the
+bank, and a pickup's usual volume and tone parts are the ones all factory
+presets with that pickup use. No factory preset uses the two 89 pickups, so
+those have none. Toaster Middle isn't used either, and gets the parts of the
+other Toasters.
 
 Firmware updates are out of scope: a failed one can brick the guitar.
 
