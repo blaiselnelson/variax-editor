@@ -8,7 +8,9 @@ It can:
 - identify the guitar and back up all 60 presets;
 - edit presets from a backup: name, volume, tone, pickups, string levels,
   tuning and pitch shift, and swap bodies and pickups between presets;
-- open, edit and save Workbench HD files (`.whd`, `.bnk` and `.bun`).
+- open, edit and save Workbench HD files (`.whd`, `.bnk` and `.bun`);
+- load all 24 bodies and 34 pickups from your own copy of Workbench HD, use
+  them in a backup, and turn Workbench HD presets into guitar presets.
 
 **It has not been tested on a real guitar yet**, only against a simulated one
 and captured messages. Storing presets on the guitar is therefore switched off.
@@ -18,6 +20,13 @@ and captured messages. Storing presets on the guitar is therefore switched off.
 
 To edit a file, build the page as below, open it and click **Open a file**.
 No guitar is needed.
+
+A backup only contains the bodies and pickups your presets use. For all of them,
+also open `WB2Base.ast` from your own copy of Workbench HD. On a Mac, right-click
+Workbench HD in Finder, choose **Show Package Contents** and look in
+`Contents/Resources`. The file is read on your computer and not sent anywhere.
+Don't share it: it belongs to Line 6. To move a Workbench HD preset into a
+backup, select it, click **Copy**, open the backup and click **Paste**.
 
 To read a guitar you need Chrome or Edge on a computer (Safari and Firefox can't reach USB
 devices) and the Line 6 Variax USB Interface. No Line 6 software or driver is

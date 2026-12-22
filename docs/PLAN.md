@@ -20,15 +20,16 @@ keeps working after Line 6 stops supporting it.
 | 2. Live control | Switch models, change tuning, volume and tone; nothing saved | Changes are heard, and disappear on reselecting the model |
 | 3. Store (built, switched off, not tried on a guitar) | Write a preset to a slot | One preset in a Custom slot is stored, read back identical, and put back |
 | 4. Preset editing (built, except the items below) | Name, volume, tone, pickups, string levels, tunings, pitch shift | Edits match what Workbench HD writes for the same change |
-| 5. Body and pickup swaps (built for parts in your own presets) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
+| 5. Body and pickup swaps (built, import tested with a made-up file only) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
 | 6. Workbench HD files (built, tested with made-up files only) | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
 
-Next: read the user's own `WB2Base.ast` from their Workbench HD installation.
-It holds every body and pickup, and would also let Workbench HD files be turned
-into presets for the guitar.
+Every body and pickup comes from the user's own `WB2Base.ast`, read when they
+open it. Never add that file, or anything from it, to this project.
 
-Not editable yet: pickup position and angle (units unknown), and the volume and
-tone control parts (which word is which is not settled).
+Not editable yet: pickup position and angle, and the volume and tone control
+parts. Their places in a preset are known and conversion keeps them, but not
+their units, or which control each number belongs to. To settle that, save a
+preset in Workbench HD, change one control, save it again and compare the files.
 
 Firmware updates are out of scope: a failed one can brick the guitar.
 

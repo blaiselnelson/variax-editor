@@ -27,3 +27,14 @@ save a bundle from Workbench HD.
    store it to put the original back.
 10. Repeat with a volume change, a tuning, a 12-string and a swapped body, and
     listen to each one.
+11. Repeat with a body from `WB2Base.ast`, then with a converted Workbench HD
+    preset, and compare that with the same preset sent by Workbench HD.
+
+## Without a guitar
+
+These only need a computer with Workbench HD installed.
+
+- Opening `WB2Base.ast` loads 24 bodies and 34 pickups.
+- Opening `FactoryPresets.bun`, which comes with Workbench HD, shows 60 presets
+  with sensible names and settings.
+- A preset edited and saved here opens in Workbench HD with the same settings.

@@ -23,7 +23,8 @@ export function latin1(data: Uint8Array): string {
   return Array.from(data, (b) => String.fromCharCode(b)).join("");
 }
 
-export function parseChunks(data: Uint8Array, depth = 0): Chunk[] {
+/** Presets pad odd-length chunks to an even length. The sound file doesn't. */
+export function parseChunks(data: Uint8Array, { padded = true, depth = 0 } = {}): Chunk[] {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const chunks: Chunk[] = [];
   let at = 0;
@@ -33,14 +34,15 @@ export function parseChunks(data: Uint8Array, depth = 0): Chunk[] {
     const length = view.getUint32(at + 4);
     const start = at + 8;
     const end = start + length;
-    const next = end + (length % 2);
+    const filler = padded ? length % 2 : 0;
+    const next = end + filler;
     if (next > data.length) throw new Error("This Workbench HD file is damaged.");
     const body = data.subarray(start, end);
     if (id === "FORM" || id === "LIST") {
-      if (length < 4 || length % 2) throw new Error("This Workbench HD file is damaged.");
-      chunks.push({ id, type: latin1(body.subarray(0, 4)), children: parseChunks(body.subarray(4), depth + 1) });
+      if (length < 4 || filler) throw new Error("This Workbench HD file is damaged.");
+      chunks.push({ id, type: latin1(body.subarray(0, 4)), children: parseChunks(body.subarray(4), { padded, depth: depth + 1 }) });
     } else {
-      chunks.push({ id, data: body, pad: length % 2 ? data[end]! : 0 });
+      chunks.push({ id, data: body, pad: filler ? data[end]! : 0 });
     }
     at = next;
   }

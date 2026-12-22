@@ -105,3 +105,25 @@ bank of 5 (`.bnk`) and `WB2B` a bundle of 12 banks (`.bun`). A preset has one
 `LIST` per group of settings, holding `PARM` chunks of index, type (0 integer,
 1 float) and value. Its name is `INAM` in `LIST META`. This app changes only the
 values that were edited and keeps every other byte. [W]
+
+## Workbench HD's sounds
+
+`WB2Base.ast` is a similar file, `FORM WB2A`, but without filler bytes after
+odd lengths. Each `LIST MDEF` is one body or pickup: `MINF` starts with its
+Workbench HD number, and `MDAT` has a 16-byte header and then little-endian
+32-bit words. A body is a whole 1,092-word preset. A pickup is its number on
+the guitar, then the 29 words of its block. [W]
+
+To turn a Workbench HD preset into a guitar preset, take the body, put in the
+standard pitch filters unless it is a 12-string (word 1 has the pitch flags),
+add the pickups, then write every setting. Settings that this app doesn't
+interpret are copied:
+
+| Setting | Words | Form |
+| --- | --- | --- |
+| `BODY` 1-4, 7, 8 | 1000-1003, 1005, 999 | Whole number |
+| `PUP1`-`PUP3` 2, position | 1011, 1013, 1015 | Float in two words |
+| `PUP1`-`PUP3` 3, angle | 1017, 1019, 1021 | Float in two words |
+
+The number formats give the same words as [W]'s reference script for 4,000
+random values.

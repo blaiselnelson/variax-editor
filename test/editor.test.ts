@@ -11,7 +11,9 @@ import { TWELVE_STRING, type Settings } from "../src/editor/settings";
 import { WorkbenchFile } from "../src/editor/workbench-preset";
 import { fromHex } from "../src/protocol/bytes";
 import { WORD, presetChecksum, presetWords } from "../src/protocol/preset";
-import { bankFile, bundleFile, chunk, presetFile } from "./workbench-fixture";
+import { floatWords, toGuitarPreset } from "../src/editor/convert";
+import { SoundLibrary } from "../src/editor/sound-library";
+import { bankFile, bundleFile, chunk, presetFile, soundFile } from "./workbench-fixture";
 
 const guitarPreset = (slot = 12) => GuitarPreset.fromBytes(simulatedPreset(slot));
 const words = (preset: GuitarPreset) => presetWords(preset.toBytes());
@@ -229,5 +231,80 @@ describe("the open document", () => {
     const doc = EditorDocument.fromBackup(await simulatedBackup());
     expect(doc.bodies.length).toBeLessThan(BODIES.length);
     expect(doc.pickups).toHaveLength(PICKUPS.length);
+  });
+});
+
+describe("the user's own Workbench HD sounds", () => {
+  const library = new SoundLibrary(soundFile());
+  const workbench = () => new WorkbenchFile(Uint8Array.from(bankFile(["One", "Two", "Three", "Four", "Five"])));
+
+  it("are all found", () => {
+    expect(library.bodies.map((p) => p.name)).toEqual(BODIES.map((p) => p.name));
+    expect(library.pickups.map((p) => p.name)).toEqual(PICKUPS.map((p) => p.name));
+  });
+
+  it("keep a 12-string's own filters and use the standard ones for the rest", () => {
+    const filters = (name: string) => library.bodies.find((p) => p.name === name)!.words.slice(686, 752);
+    expect(filters("Spank")).toEqual(PITCH_FILTERS);
+    expect(filters("Acoustic D12")).not.toEqual(PITCH_FILTERS);
+  });
+
+  it("are refused when the file isn't as expected", () => {
+    expect(() => new SoundLibrary(soundFile().slice(0, 5000))).toThrow(/damaged/);
+    expect(() => new SoundLibrary(soundFile((words) => words.slice(1)))).toThrow(/damaged/);
+    expect(() => new SoundLibrary(soundFile((words, id) => (id === 0x03100105 ? words.with(1069, 7) : words)))).toThrow(/damaged/);
+    expect(() => new SoundLibrary(soundFile((words) => words.with(20, 0x1000000)))).toThrow(/damaged/);
+  });
+
+  it("can be put into a backup's presets", async () => {
+    const doc = EditorDocument.fromBackup(await simulatedBackup());
+    doc.library = library;
+    expect([doc.bodies.length, doc.pickups.length]).toEqual([24, 34]);
+    const sitar = doc.bodies.find((p) => p.name === "Electric Sitar")!;
+    const pickup = library.pickups[30]!;
+    const after = doc.presets[0]!.withBody(sitar).withPickup(1, pickup) as GuitarPreset;
+    expect(after.body!.name).toBe("Electric Sitar");
+    expect(after.settings).toEqual(doc.presets[0]!.settings);
+    expect(words(after)[500]).toBe(library.bodies.find((p) => p.id === sitar.id)!.words[500]);
+    expect(words(after)[906]).toBe(pickup.id);
+    expect(words(after).slice(940, 969)).toEqual(pickup.words.slice(911, 940));
+  });
+
+  it("turn a Workbench HD preset into a guitar preset", () => {
+    const source = workbench().presets[1]!;
+    const built = toGuitarPreset(source, library);
+    expect(built.locked).toBeNull();
+    expect(built.settings).toEqual(source.settings);
+    expect(built.body!.name).toBe(source.body!.name);
+    expect(built.pickups.map((p) => p!.name)).toEqual(source.pickups.map((p) => p!.name));
+    expect(words(built).slice(999, 1004)).toEqual([6, 4, 3, 2, 1]);
+    expect(words(built)[1005]).toBe(5);
+    expect(words(built).slice(1011, 1013)).toEqual(floatWords(1.5));
+    expect(words(built).slice(1017, 1019)).toEqual(floatWords(10));
+    expect(words(built)[500]).toBe(library.bodies[2]!.words[500]);
+  });
+
+  it("encode every setting the same whether converted or edited", () => {
+    const source = workbench().presets[1]!;
+    const changes = { volumeDb: -7.3, tone: 33, magneticBlend: 61, tuningOn: false, tuning: [-5, 1, 0, 7, 12, -12], stringLevelsDb: [0, -3, -6, -1.5, 0, -20] };
+    const settings = { ...source.settings, ...changes, pitchShiftOn: true, ...TWELVE_STRING };
+    const edited = toGuitarPreset(source, library).withSettings(settings);
+    expect(changedWords(toGuitarPreset(source.withSettings(settings), library), edited)).toEqual([]);
+  });
+
+  it("are needed to paste a Workbench HD preset into a backup", async () => {
+    const backup = await simulatedBackup();
+    const [target, source] = [EditorDocument.fromBackup(backup), EditorDocument.fromWorkbenchFile("a.bnk", Uint8Array.from(bankFile(["1", "2", "3", "4", "5"])))];
+    expect(() => target.adopt(source.presets[0]!, source)).toThrow(/WB2Base/);
+    target.library = library;
+    expect(target.adopt(source.presets[0]!, source).settings.name).toBe("1");
+    expect(() => source.adopt(target.presets[0]!, target)).toThrow(/can't be turned/);
+  });
+
+  it("never let simulated presets into a real backup", async () => {
+    const backup = await simulatedBackup();
+    const [simulated, real] = [EditorDocument.fromBackup(backup), EditorDocument.fromBackup({ ...backup, simulated: false })];
+    expect(() => real.adopt(simulated.presets[0]!, simulated)).toThrow(/simulated/);
+    expect(simulated.adopt(real.presets[0]!, real)).toBe(real.presets[0]);
   });
 });

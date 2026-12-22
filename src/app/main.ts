@@ -7,6 +7,7 @@ import { toHex } from "../protocol/bytes";
 import type { KnobTuning } from "../protocol/messages";
 import { formatTuning, modelName } from "../protocol/models";
 import { EditorDocument } from "../editor/document";
+import { SoundLibrary } from "../editor/sound-library";
 import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
@@ -173,6 +174,15 @@ async function backUp(): Promise<void> {
 async function openFile(file: File): Promise<void> {
   try {
     const data = new Uint8Array(await file.arrayBuffer());
+    if (SoundLibrary.recognises(data)) {
+      const library = new SoundLibrary(data);
+      editor.useLibrary(library);
+      setStatus(
+        `Loaded ${library.bodies.length} bodies and ${library.pickups.length} pickups from Workbench HD. ` +
+          "You can now use them in a backup, and paste Workbench HD presets into it. Load the file again next time you open this page.",
+      );
+      return;
+    }
     const doc = WorkbenchFile.recognises(data)
       ? EditorDocument.fromWorkbenchFile(file.name, data)
       : EditorDocument.fromBackup(parseBackup(new TextDecoder().decode(data)));

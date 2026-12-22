@@ -1,4 +1,6 @@
 /** Builds Workbench HD files with made-up values, since real ones can't be included here. */
+import { BODIES, PICKUPS, type PartName } from "../src/editor/catalog";
+
 const ascii = (text: string) => Array.from(text, (c) => c.charCodeAt(0));
 const u32 = (value: number) => [value >>> 24, (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
 const f32 = (value: number) => [...new Uint8Array(new DataView(new Float32Array([value]).buffer).buffer)].reverse();
@@ -53,4 +55,21 @@ export function bankFile(names: string[]): number[] {
 export function bundleFile(): number[] {
   const banks = Array.from({ length: 12 }, (_, b) => bankFile([0, 1, 2, 3, 4].map((p) => `B${b}P${p}`)));
   return container("FORM", "WB2B", chunk("HEAD", Array(13).fill(8), 0x33), container("LIST", "BANK", ...banks));
+}
+
+/** A sound file with noise for sounds. The real one doesn't pad odd-length chunks. */
+export function soundFile(change: (words: number[], id: number) => number[] = (words) => words): Uint8Array {
+  const raw = (id: string, data: number[]) => [...ascii(id), ...u32(data.length), ...data];
+  const record = ({ workbenchId, code, name }: PartName, length: number, codeAt: number) => {
+    const words = Array.from({ length }, (_, i) => (workbenchId * (i + 3)) & 0xffffff);
+    words[codeAt] = code;
+    if (length > 1000) words[1] = name.includes("12") ? 0x090a1f : 0x010a0f; // word 1 marks 12-strings
+    const data = change(words, workbenchId).flatMap((w) => u32(w).reverse());
+    const info = raw("MINF", [...u32(workbenchId), ...ascii(name), 0]);
+    const model = raw("MDAT", [...u32(data.length), ...u32(data.length), ...Array(8).fill(0), ...data]);
+    return raw("LIST", [...ascii("MDEF"), ...info, ...model, ...raw("IMAG", [1, 2, 3])]);
+  };
+  const records = [...BODIES.map((p) => record(p, 1092, 1069)), ...PICKUPS.map((p) => record(p, 30, 0))];
+  const about = raw("AINF", [...Array(16).fill(0), ...ascii("Test"), 0]);
+  return Uint8Array.from(raw("FORM", [...ascii("WB2A"), ...about, ...records.flat()]));
 }

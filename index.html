@@ -25,7 +25,7 @@
         <button id="disconnect" hidden>Disconnect</button>
         <button id="open">Open a file</button>
         <button id="save-log" hidden>Save connection log</button>
-        <input id="file" type="file" accept=".json,.whd,.bnk,.bun" hidden />
+        <input id="file" type="file" accept=".json,.whd,.bnk,.bun,.ast" hidden />
       </div>
       <p id="status" role="status"></p>
       <progress id="progress" max="60" value="0" aria-label="Presets read" hidden></progress>
@@ -65,6 +65,9 @@
           <li>Plug a 1/4" cable into the guitar's output jack. The guitar stays off without it.</li>
           <li>Click Connect guitar and choose the Variax interface.</li>
         </ol>
+        <h2>All bodies and pickups</h2>
+        <p>A backup only contains the sounds your guitar's presets use. Workbench HD's own <code>WB2Base.ast</code> file has all of them. It is read on this computer and not sent anywhere.</p>
+        <p>On a Mac, find Workbench HD in Finder, right-click it, choose Show Package Contents and look in Contents, then Resources. Copy the file to your desktop, then click Open a file.</p>
         <h2>No guitar at hand?</h2>
         <p>Open a backup made here, or a Workbench HD preset, bank or bundle. Or <a href="?demo">try a simulated guitar</a>.</p>
       </section>

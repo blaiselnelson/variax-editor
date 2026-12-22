@@ -1,5 +1,6 @@
 /** The open file: its preset list, and the form for the selected one. */
 import type { EditorDocument } from "../editor/document";
+import type { SoundLibrary } from "../editor/sound-library";
 import type { EditablePreset } from "../editor/preset";
 import { presetForm } from "./preset-form";
 
@@ -18,7 +19,8 @@ function byId<T extends HTMLElement>(id: string): T {
 export class EditorView {
   private doc: EditorDocument | null = null;
   private selected = 0;
-  private copied: EditablePreset | null = null;
+  private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
+  private library: SoundLibrary | null = null;
   private readonly hooks: EditorHooks;
   private pointerDown = false;
   private renderWaiting = false;
@@ -43,7 +45,13 @@ export class EditorView {
   open(doc: EditorDocument): void {
     this.doc = doc;
     this.selected = 0;
-    this.copied = null; // parts and formats differ between files
+    doc.library = this.library;
+    this.render();
+  }
+
+  useLibrary(library: SoundLibrary): void {
+    this.library = library;
+    if (this.doc) this.doc.library = library;
     this.render();
   }
 
@@ -119,10 +127,10 @@ export class EditorView {
       ...presetForm(doc, index, {
         change: (edit) => this.step(() => doc.replace(index, edit(doc.presets[index]!))),
         copy: () => {
-          this.copied = doc.presets[index]!;
+          this.copied = { preset: doc.presets[index]!, from: doc };
           this.render();
         },
-        paste: copied && (() => this.step(() => doc.replace(index, copied))),
+        paste: copied && (() => this.step(() => doc.replace(index, doc.adopt(copied.preset, copied.from)))),
         revert: doc.isEdited(index) ? () => this.step(() => doc.revert(index)) : null,
         store: this.hooks.storeAction(doc, index),
       }),

@@ -5,7 +5,9 @@ import { bankNames, slotPosition } from "../protocol/models";
 import { summarizePreset } from "../protocol/preset";
 import { BODIES, PICKUPS } from "./catalog";
 import { GuitarPreset } from "./guitar-preset";
+import { toGuitarPreset } from "./convert";
 import type { EditablePreset, Part } from "./preset";
+import type { SoundLibrary } from "./sound-library";
 import { WorkbenchFile, WorkbenchPreset } from "./workbench-preset";
 
 export interface SavedFile {
@@ -17,8 +19,8 @@ export interface SavedFile {
 interface Format {
   readonly title: string;
   readonly modelType: number | null;
-  bodies(presets: readonly EditablePreset[]): Part[];
-  pickups(presets: readonly EditablePreset[]): Part[];
+  bodies(presets: readonly EditablePreset[], library: SoundLibrary | null): Part[];
+  pickups(presets: readonly EditablePreset[], library: SoundLibrary | null): Part[];
   save(presets: readonly EditablePreset[]): SavedFile;
 }
 
@@ -32,6 +34,8 @@ export class EditorDocument {
   readonly modelType: number | null;
   /** Set for backups, which hold presets the guitar can store. */
   readonly backup: Backup | null;
+  /** Every body and pickup, once the user has opened their own Workbench HD sound file. */
+  library: SoundLibrary | null = null;
   private readonly format: Format;
   private readonly original: readonly EditablePreset[];
   private history: (readonly EditablePreset[])[];
@@ -55,10 +59,13 @@ export class EditorDocument {
         title: `${backup.simulated ? "Simulated backup" : "Backup"} from ${new Date(backup.createdAt).toLocaleString()}`,
         modelType: backup.guitar.modelType,
         // The guitar's format contains its sounds, so parts can only come from
-        // presets in this backup. Offer the originals too, or replacing the
-        // last preset that uses a part would lose it.
-        bodies: (all) => distinct([...usable(presets), ...usable(all)].map((p) => p.body)),
-        pickups: (all) => distinct([...usable(presets), ...usable(all)].flatMap((p) => p.pickups)),
+        // presets in this backup or from a library. Offer the originals too, or
+        // replacing the last preset that uses a part would lose it. Where both
+        // have a part, the later one wins: the guitar's own.
+        bodies: (all, library) =>
+          distinct([...(library?.bodies ?? []), ...[...usable(presets), ...usable(all)].map((p) => p.body)]),
+        pickups: (all, library) =>
+          distinct([...(library?.pickups ?? []), ...[...usable(presets), ...usable(all)].flatMap((p) => p.pickups)]),
         save(all) {
           const edited: Backup = {
             ...backup,
@@ -100,10 +107,10 @@ export class EditorDocument {
     return this.history[this.position]!;
   }
   get bodies(): Part[] {
-    return this.format.bodies(this.presets);
+    return this.format.bodies(this.presets, this.library);
   }
   get pickups(): Part[] {
-    return this.format.pickups(this.presets);
+    return this.format.pickups(this.presets, this.library);
   }
   get unsaved(): boolean {
     return this.position !== this.savedPosition;
@@ -125,6 +132,23 @@ export class EditorDocument {
     if (this.savedPosition > this.position) this.savedPosition = -1; // that state is about to be dropped
     this.history = [...this.history.slice(0, this.position + 1), presets];
     this.position++;
+  }
+
+  /** A preset copied from another file, in the form this one needs. */
+  adopt(preset: EditablePreset, from: EditorDocument): EditablePreset {
+    if (from === this) return preset;
+    if (!this.backup) {
+      if (preset instanceof WorkbenchPreset) return preset;
+      throw new Error("A guitar preset can't be turned into a Workbench HD preset.");
+    }
+    if (from.backup?.simulated && !this.backup.simulated) {
+      throw new Error("Presets from the simulated guitar can't go into a real backup.");
+    }
+    if (!(preset instanceof WorkbenchPreset)) return preset;
+    if (!this.library) {
+      throw new Error("To use a Workbench HD preset here, first open WB2Base.ast from your own copy of Workbench HD.");
+    }
+    return toGuitarPreset(preset, this.library);
   }
 
   revert(index: number): void {

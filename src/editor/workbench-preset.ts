@@ -117,6 +117,11 @@ export class WorkbenchPreset implements EditablePreset {
     return this.withParameters(new Map<Key, number>([[`${PICKUP_GROUPS[position]!}:0`, part.id]]));
   }
 
+  /** A setting exactly as the file holds it. */
+  parameter(group: string, index: number): number {
+    return this.parameters.get(`${group}:${index}`)!.value;
+  }
+
   private withParameters(changes: Map<Key, number>): WorkbenchPreset {
     return new WorkbenchPreset(
       mapChildren(this.chunk, (list) =>
@@ -185,7 +190,7 @@ export class WorkbenchFile {
   }
 
   static recognises(data: Uint8Array): boolean {
-    return latin1(data.subarray(0, 4)) === "FORM" && latin1(data.subarray(8, 11)) === "WB2";
+    return latin1(data.subarray(0, 4)) === "FORM" && /^WB2[PKB]$/.test(latin1(data.subarray(8, 12)));
   }
 
   /** The same file with these presets in place of its own. */

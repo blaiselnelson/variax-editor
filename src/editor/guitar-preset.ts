@@ -2,22 +2,20 @@
 import { textToWords, wordsToText, signed24 } from "../protocol/bytes";
 import { PITCH_SHIFT_FLAGS, WORD, presetBytes, presetChecksum, presetWords } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
-import { PITCH_FILTERS } from "./pitch-filters";
 import type { EditablePreset, Part } from "./preset";
 import { fromDb, round, sameValues, toDb, validateChange, type Settings } from "./settings";
 
 const FULL_SCALE = 0x7fffff;
 const PICKUP_POSITIONS = [0, 1, 2];
 const PICKUP_BLOCK = 29;
-const TONE_NOT_SAVED = 0x100;
+export const TONE_NOT_SAVED = 0x100;
 // 0 dB sits below full scale to leave headroom.
-const VOLUME_SCALE = 0.5;
-const PICKUP_SCALE = 0.0625;
+export const VOLUME_SCALE = 0.5;
+export const PICKUP_SCALE = 0.0625;
 
 /** Words that belong to settings or pickups. Everything else comes with the body. */
 const NOT_BODY: readonly [first: number, last: number][] = [
   [WORD.shift, WORD.shift + 5],
-  [WORD.filters, WORD.filters + PITCH_FILTERS.length - 1], // handled separately
   [WORD.shiftDry, WORD.shiftWet + 5],
   [WORD.pickupLevel, WORD.pickupLevel + 2],
   [WORD.name, WORD.name + 5],
@@ -32,7 +30,7 @@ const NOT_BODY: readonly [first: number, last: number][] = [
   [WORD.checksum, WORD.checksum],
 ];
 
-function fraction(value: number): number {
+export function fraction(value: number): number {
   // Workbench HD works in 32-bit floats; matching it gives the same last digit.
   const scaled = Math.max(-1, Math.min(1, Math.fround(value))) * FULL_SCALE;
   return (Math.sign(scaled) * Math.floor(Math.abs(scaled) + 0.5)) & 0xffffff;
@@ -43,7 +41,7 @@ function toFraction(word: number): number {
 }
 
 /** The guitar numbers pickup choices 1, 2, 3, then pairs 1+2, 1+3, 2+3. As bits, 3 and 4 trade places. */
-function swapPickupCode(code: number): number {
+export function swapPickupCode(code: number): number {
   return code === 3 ? 4 : code === 4 ? 3 : code;
 }
 
@@ -100,12 +98,9 @@ function writeSettings(words: number[], before: Settings, after: Settings): void
   if (after.tuningOn !== before.tuningOn) words[WORD.tuningOn] = Number(after.tuningOn);
   if (!sameValues(after.tuning, before.tuning)) writeStrings(WORD.tuning, after.tuning, semitones);
   if (after.pitchShiftOn !== before.pitchShiftOn) {
-    if (after.pitchShiftOn) {
-      words[WORD.flags]! |= PITCH_SHIFT_FLAGS;
-      PITCH_FILTERS.forEach((w, i) => (words[WORD.filters + i] = w));
-    } else {
-      words[WORD.flags]! &= ~PITCH_SHIFT_FLAGS;
-    }
+    // The filters it needs are already there: they come with the body.
+    if (after.pitchShiftOn) words[WORD.flags]! |= PITCH_SHIFT_FLAGS;
+    else words[WORD.flags]! &= ~PITCH_SHIFT_FLAGS;
   }
   if (!sameValues(after.pitchShift, before.pitchShift)) writeStrings(WORD.shift, after.pitchShift, semitones);
   if (!sameValues(after.pitchShiftMix, before.pitchShiftMix)) {
@@ -114,8 +109,8 @@ function writeSettings(words: number[], before: Settings, after: Settings): void
   }
 }
 
-/** A part found in one of the user's own presets, with the words that define it. */
-interface GuitarPart extends Part {
+/** A part with the words that define it, from one of the user's own presets or a sound library. */
+export interface GuitarPart extends Part {
   readonly words: readonly number[];
   /** For pickups: where in those words it sits. */
   readonly position: number;
@@ -170,11 +165,6 @@ export class GuitarPreset implements EditablePreset {
       });
       words[WORD.flags] = (words[WORD.flags]! & ~PITCH_SHIFT_FLAGS) | pitchFlags;
       words[WORD.tone] = (words[WORD.tone]! & ~0x1ff) | tone;
-      // 12-string bodies come with their own filters; the rest use the standard ones.
-      const own = (source[WORD.flags]! & PITCH_SHIFT_FLAGS) === PITCH_SHIFT_FLAGS;
-      PITCH_FILTERS.forEach((standard, i) => {
-        words[WORD.filters + i] = own ? source[WORD.filters + i]! : standard;
-      });
     });
   }
 

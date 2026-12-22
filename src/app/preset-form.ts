@@ -159,8 +159,14 @@ export function presetForm(doc: EditorDocument, index: number, actions: PresetAc
       "Body",
       partSelect("body", "Body", preset.body, doc.bodies, (part) => actions.change((current) => current.withBody(part))),
     ),
-    ...(doc.backup
-      ? [make("p", { className: "hint" }, "Bodies and pickups to choose from are the ones used in this backup.")]
+    ...(doc.backup && !doc.library
+      ? [
+          make(
+            "p",
+            { className: "hint" },
+            "You can choose the bodies and pickups used in this backup. For all of them, use Open a file to open WB2Base.ast from your own copy of Workbench HD.",
+          ),
+        ]
       : []),
     field("Volume, dB", numberInput("volume", "Volume in dB", settings.volumeDb, LIMITS.volumeDb, (volumeDb) => update({ volumeDb }))),
     field(

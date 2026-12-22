@@ -4,6 +4,7 @@
  * names, tunings and noise, not Line 6 sounds.
  */
 import { BODIES, PICKUPS } from "../editor/catalog";
+import { PITCH_FILTERS } from "../editor/pitch-filters";
 import { encodeWord, pack7, sameBytes, textToWords, decodeWord } from "../protocol/bytes";
 import { PRESET_BYTES, PRESET_COUNT, SESSION_ON, identityRequest, modelRequest, stringLevelsRequest } from "../protocol/messages";
 import { bankNames, slotPosition } from "../protocol/models";
@@ -49,6 +50,7 @@ export function simulatedPreset(slot: number): Uint8Array {
   const { bank, pickup } = slotPosition(slot);
   const words = Array.from({ length: PRESET_BYTES / 3 }, (_, i) => ((slot + 1) * 7919 * (i + 13)) & 0xffffff);
   words[WORD.tone] = 0x1ff;
+  words.splice(WORD.filters, PITCH_FILTERS.length, ...PITCH_FILTERS);
   words.fill(0, WORD.shift, WORD.shift + 6);
   words.fill(0x599999, WORD.shiftDry, WORD.shiftDry + 6);
   words.fill(0x266666, WORD.shiftWet, WORD.shiftWet + 6);
