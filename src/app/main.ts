@@ -11,6 +11,7 @@ import { SoundLibrary } from "../editor/sound-library";
 import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
+import { setUpThemeSwitch } from "./theme";
 
 const options = new URLSearchParams(location.search);
 const simulate = options.has("demo");
@@ -246,6 +247,7 @@ window.addEventListener("beforeunload", (event) => {
   if (editor.document?.unsaved) event.preventDefault();
 });
 
+setUpThemeSwitch(element("theme"));
 element("simulated").hidden = !simulate;
 element("writes-on").hidden = !storingEnabled;
 element("write-state").hidden = storingEnabled;
