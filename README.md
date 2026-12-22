@@ -3,14 +3,32 @@
 An open-source editor for Line 6 Variax HD guitars: James Tyler Variax, Variax
 Standard and Shuriken. The goal is a full replacement for Workbench HD.
 
-**This first version only reads.** It identifies the guitar, shows its tuning
-knob and all 60 stored presets, and saves a backup file. It can't change
-anything stored on the guitar. It has been tested against a simulated guitar
-and real captured messages, but not yet on a real instrument.
+It can:
+
+- identify the guitar and back up all 60 presets;
+- edit presets from a backup: name, volume, tone, pickups, string levels,
+  tuning and pitch shift, and swap bodies and pickups between presets;
+- open, edit and save Workbench HD files (`.whd`, `.bnk` and `.bun`);
+- load all 24 bodies and 34 pickups from your own copy of Workbench HD, use
+  them in a backup, and turn Workbench HD presets into guitar presets.
+
+**It has not been tested on a real guitar yet**, only against a simulated one
+and captured messages. Storing presets on the guitar is therefore switched off.
+[docs/HARDWARE_CHECKS.md](docs/HARDWARE_CHECKS.md) lists what needs checking.
 
 ## Use it
 
-You need Chrome or Edge on a computer (Safari and Firefox can't reach USB
+To edit a file, build the page as below, open it and click **Open a file**.
+No guitar is needed.
+
+A backup only contains the bodies and pickups your presets use. For all of them,
+also open `WB2Base.ast` from your own copy of Workbench HD. On a Mac, right-click
+Workbench HD in Finder, choose **Show Package Contents** and look in
+`Contents/Resources`. The file is read on your computer and not sent anywhere.
+Don't share it: it belongs to Line 6. To move a Workbench HD preset into a
+backup, select it, click **Copy**, open the backup and click **Paste**.
+
+To read a guitar you need Chrome or Edge on a computer (Safari and Firefox can't reach USB
 devices) and the Line 6 Variax USB Interface. No Line 6 software or driver is
 needed.
 

@@ -5,10 +5,17 @@ import { SimulatedGuitar } from "../device/simulator";
 import { openVariaxInterface, webUsbAvailable } from "../device/webusb";
 import { toHex } from "../protocol/bytes";
 import type { KnobTuning } from "../protocol/messages";
-import { bankNames, formatTuning, modelName, slotPosition } from "../protocol/models";
-import { summarizePreset, type PresetSummary } from "../protocol/preset";
+import { formatTuning, modelName } from "../protocol/models";
+import { EditorDocument } from "../editor/document";
+import { SoundLibrary } from "../editor/sound-library";
+import { WorkbenchFile } from "../editor/workbench-preset";
+import { GuitarPreset } from "../editor/guitar-preset";
+import { EditorView } from "./editor-view";
 
-const simulate = new URLSearchParams(location.search).has("demo");
+const options = new URLSearchParams(location.search);
+const simulate = options.has("demo");
+/** Off unless asked for in the address: storing has never been tried on a real guitar. */
+const storingEnabled = options.has("untested-storing");
 
 function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -26,6 +33,12 @@ const statusLine = element("status");
 let guitar: Guitar | null = null;
 let cancelBackup: AbortController | null = null;
 let traffic: string[] = [];
+
+const editor = new EditorView({
+  report: showError,
+  changed: () => setStatus(""),
+  storeAction,
+});
 
 function setStatus(text: string, isError = false): void {
   statusLine.textContent = text;
@@ -49,6 +62,8 @@ function updateButtons(busy: boolean): void {
   cancelButton.hidden = cancelBackup === null;
   progress.hidden = cancelBackup === null;
   for (const button of [connectButton, backupButton, disconnectButton, openButton]) button.disabled = busy;
+  if (!simulate && !webUsbAvailable()) connectButton.disabled = true;
+  element("editor").inert = busy;
 }
 
 function row(cells: string[], className = ""): HTMLTableRowElement {
@@ -59,40 +74,27 @@ function row(cells: string[], className = ""): HTMLTableRowElement {
 }
 
 function showGuitar(modelType: number | null, version: string, tunings: KnobTuning[]): void {
-  element("setup").hidden = true;
   element("guitar").hidden = false;
   element("guitar-name").textContent = modelName(modelType);
   element("guitar-detail").textContent = version;
   element("tunings").replaceChildren(
     ...tunings.map((t) => row([String(t.slot), t.name, formatTuning(t.semitones)])),
   );
-  element("presets").hidden = true;
-  element("preset-rows").replaceChildren();
 }
 
-function addPreset(modelType: number | null, slot: number, preset: PresetSummary): void {
-  const { bank, pickup } = slotPosition(slot);
-  const tr = row(
-    [
-      pickup === 5 ? bankNames(modelType)[bank]! : "",
-      String(pickup),
-      preset.name,
-      preset.tuningOn ? formatTuning(preset.semitones) : "Off",
-      preset.pitchShift ? "On" : "Off",
-    ],
-    pickup === 5 ? "bank" : "",
-  );
-  if (!preset.checksumOk) {
-    tr.cells[2]!.textContent = `${preset.name} (checksum doesn't match)`;
-    tr.cells[2]!.className = "bad";
-  }
-  element("presets").hidden = false;
-  element("preset-rows").append(tr);
+function openDocument(doc: EditorDocument): void {
+  element("setup").hidden = true;
+  editor.open(doc);
 }
 
-function download(filename: string, text: string, type: string): void {
+/** Editing work is only lost on purpose. */
+function mayReplaceDocument(): boolean {
+  return !editor.document?.unsaved || confirm("Your changes to the open file aren't saved. Discard them?");
+}
+
+function download(filename: string, data: string | Uint8Array<ArrayBuffer>, type: string): void {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.href = URL.createObjectURL(new Blob([data], { type }));
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
@@ -101,8 +103,10 @@ function download(filename: string, text: string, type: string): void {
 async function disconnect(): Promise<void> {
   const closing = guitar;
   guitar = null;
+  element("guitar").hidden = true;
   await closing?.close().catch(() => {});
   updateButtons(false);
+  editor.render();
 }
 
 async function connect(): Promise<void> {
@@ -131,22 +135,21 @@ async function connect(): Promise<void> {
 async function backUp(): Promise<void> {
   const source = guitar;
   if (!source) return;
-  const { modelType } = source.info;
+  if (!mayReplaceDocument()) return;
   cancelBackup = new AbortController();
   progress.value = 0;
-  element("preset-rows").replaceChildren();
   updateButtons(true);
   setStatus("Reading presets…");
   try {
-    const contents = await source.readAll((slot, data) => {
+    const contents = await source.readAll((slot) => {
       progress.value = slot + 1;
       setStatus(`Read ${slot + 1} of 60 presets`);
-      addPreset(modelType, slot, summarizePreset(data));
     }, cancelBackup.signal);
     const backup = createBackup(source.info, contents, source.simulated, new Date());
     const text = JSON.stringify(backup, null, 1);
-    parseBackup(text); // prove the file reads back before calling it a backup
+    const doc = EditorDocument.fromBackup(parseBackup(text)); // proves the file reads back
     download(backupFilename(backup), text, "application/json");
+    openDocument(doc);
     const bad = backup.presets.filter((p) => !p.checksumOk).length;
     if (bad) {
       setStatus(`Backup saved, but ${bad} of 60 presets failed their checksum. They are marked below.`, true);
@@ -168,17 +171,57 @@ async function backUp(): Promise<void> {
   updateButtons(false);
 }
 
-async function openBackup(file: File): Promise<void> {
+async function openFile(file: File): Promise<void> {
   try {
-    const backup = parseBackup(await file.text());
-    await disconnect();
-    const { modelType } = backup.guitar;
-    showGuitar(modelType, `Backup from ${new Date(backup.createdAt).toLocaleString()}`, backup.knobTunings);
-    for (const preset of backup.presets) addPreset(modelType, preset.slot, preset);
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (SoundLibrary.recognises(data)) {
+      const library = new SoundLibrary(data);
+      editor.useLibrary(library);
+      setStatus(
+        `Loaded ${library.bodies.length} bodies and ${library.pickups.length} pickups from Workbench HD. ` +
+          "You can now use them in a backup, and paste Workbench HD presets into it. Load the file again next time you open this page.",
+      );
+      return;
+    }
+    const doc = WorkbenchFile.recognises(data)
+      ? EditorDocument.fromWorkbenchFile(file.name, data)
+      : EditorDocument.fromBackup(parseBackup(new TextDecoder().decode(data)));
+    if (!mayReplaceDocument()) return;
+    openDocument(doc);
     setStatus(`Opened ${file.name}`);
   } catch (error) {
     showError(error);
   }
+}
+
+function saveCopy(): void {
+  const doc = editor.document;
+  if (!doc) return;
+  const { filename, data } = doc.save();
+  download(filename, data, typeof data === "string" ? "application/json" : "application/octet-stream");
+  doc.markSaved();
+  editor.render();
+  setStatus(`Saved ${filename} to your downloads. The file you opened is unchanged.`);
+}
+
+function storeAction(doc: EditorDocument, slot: number): (() => void) | null {
+  const target = guitar;
+  const preset = doc.presets[slot];
+  if (!storingEnabled || !target || !doc.backup || !(preset instanceof GuitarPreset) || preset.locked) return null;
+  // Made-up presets must never reach a real guitar.
+  if (doc.backup.simulated && !target.simulated) return null;
+  if (!target.storableSlots.includes(slot)) return null;
+  const { bank, pickup } = doc.location(slot);
+  const place = `${bank}, pickup position ${pickup}`;
+  return () => {
+    if (!confirm(`Replace the preset stored at ${place} with "${preset.settings.name}"? This is untested.`)) return;
+    updateButtons(true);
+    setStatus("Storing…");
+    target
+      .storePreset(slot, preset.toBytes())
+      .then(() => setStatus(`Stored "${preset.settings.name}" at ${place}, and read it back to check.`), showError)
+      .finally(() => updateButtons(false));
+  };
 }
 
 connectButton.addEventListener("click", () => void connect());
@@ -191,16 +234,22 @@ openButton.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
   fileInput.value = "";
-  if (file) void openBackup(file);
+  if (file) void openFile(file);
 });
 logButton.addEventListener("click", () => {
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "");
   download(`variax-log-${stamp}.txt`, traffic.join("\n") + "\n", "text/plain");
 });
 
+element("save").addEventListener("click", saveCopy);
+window.addEventListener("beforeunload", (event) => {
+  if (editor.document?.unsaved) event.preventDefault();
+});
+
 element("simulated").hidden = !simulate;
+element("writes-on").hidden = !storingEnabled;
+element("write-state").hidden = storingEnabled;
 if (!simulate && !webUsbAvailable()) {
   connectButton.disabled = true;
-  openButton.disabled = false;
-  setStatus("This browser can't reach USB devices. Open this page in Chrome or Edge on a computer.", true);
+  setStatus("This browser can't reach a guitar, but you can still open and edit files. To connect, use Chrome or Edge.");
 }

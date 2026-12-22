@@ -13,6 +13,8 @@ export interface Backup {
   createdAt: string;
   /** True when it came from the simulated guitar. */
   simulated: boolean;
+  /** True once presets have been changed, so it no longer shows what was on the guitar. */
+  edited?: boolean;
   guitar: { modelType: number | null; versionDigits: string };
   presets: (PresetSummary & { slot: number; data: string })[];
   knobTunings: KnobTuning[];
@@ -62,5 +64,5 @@ export function parseBackup(text: string): Backup {
 
 export function backupFilename(backup: Backup): string {
   const stamp = backup.createdAt.slice(0, 19).replace("T", "-").replaceAll(":", "");
-  return `${backup.simulated ? "simulated-" : ""}variax-${stamp}.variax-backup.json`;
+  return `${backup.simulated ? "simulated-" : ""}variax-${stamp}${backup.edited ? "-edited" : ""}.variax-backup.json`;
 }

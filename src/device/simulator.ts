@@ -3,10 +3,12 @@
  * answers as docs/PROTOCOL.md describes. Its presets are made up: they hold
  * names, tunings and noise, not Line 6 sounds.
  */
+import { BODIES, PICKUPS } from "../editor/catalog";
+import { PITCH_FILTERS } from "../editor/pitch-filters";
 import { encodeWord, pack7, sameBytes, textToWords, decodeWord } from "../protocol/bytes";
 import { PRESET_BYTES, PRESET_COUNT, SESSION_ON, identityRequest, modelRequest, stringLevelsRequest } from "../protocol/messages";
 import { bankNames, slotPosition } from "../protocol/models";
-import { PITCH_SHIFT_FLAGS, WORD, presetChecksum } from "../protocol/preset";
+import { PITCH_SHIFT_FLAGS, WORD, presetBytes, presetChecksum, presetWords } from "../protocol/preset";
 import { SysexParser } from "../protocol/sysex-parser";
 import type { Transport } from "./link";
 
@@ -36,6 +38,8 @@ export interface SimulatorOptions {
   /** Change a preset reply before it is sent. */
   corrupt?: (slot: number, data: Uint8Array, readCount: number) => Uint8Array;
   replyDelayMs?: number;
+  /** Say yes to a store without doing it, as the real guitar can. */
+  ignoreStores?: boolean;
 }
 
 function pitchWords(semitones: number[]): number[] {
@@ -45,13 +49,26 @@ function pitchWords(semitones: number[]): number[] {
 export function simulatedPreset(slot: number): Uint8Array {
   const { bank, pickup } = slotPosition(slot);
   const words = Array.from({ length: PRESET_BYTES / 3 }, (_, i) => ((slot + 1) * 7919 * (i + 13)) & 0xffffff);
+  words[WORD.tone] = 0x1ff;
+  words.splice(WORD.filters, PITCH_FILTERS.length, ...PITCH_FILTERS);
+  words.fill(0, WORD.shift, WORD.shift + 6);
+  words.fill(0x599999, WORD.shiftDry, WORD.shiftDry + 6);
+  words.fill(0x266666, WORD.shiftWet, WORD.shiftWet + 6);
+  words.fill(0x080000, WORD.pickupLevel, WORD.pickupLevel + 3);
+  words[WORD.volume] = 0x400000;
+  for (let i = 0; i < 3; i++) words[WORD.pickupCode + i] = PICKUPS[(slot * 3 + i) % PICKUPS.length]!.code;
+  words[WORD.pickupsOn] = (slot % 6) + 1;
+  words.fill(0x7fffff, WORD.stringLevels, WORD.stringLevels + 6);
+  words[WORD.blendModel] = 0x7fffff;
+  words[WORD.blendMagnetic] = 0;
+  words[WORD.bodyCode] = BODIES[bank * 2]!.code;
   words[WORD.flags] = slot % 9 === 4 ? 0x010bef | PITCH_SHIFT_FLAGS : 0x010bef;
   textToWords(`${bankNames(0)[bank]}-${pickup}`).forEach((w, i) => (words[WORD.name + i] = w));
   const tuning = slot % 7 === 3 ? TUNINGS[1 + (slot % 10)]![1] : TUNINGS[0]![1];
   pitchWords(tuning).forEach((w, i) => (words[WORD.tuning + i] = w));
   words[WORD.tuningOn] = slot % 7 === 3 ? 1 : 0;
   words[WORD.checksum] = presetChecksum(words);
-  return Uint8Array.from(words.flatMap((w) => [w & 0xff, (w >> 8) & 0xff, w >> 16]));
+  return presetBytes(words);
 }
 
 export class SimulatedGuitar implements Transport {
@@ -61,6 +78,8 @@ export class SimulatedGuitar implements Transport {
   private readonly options: SimulatorOptions;
   private readonly parser = new SysexParser();
   private readonly packets: Uint8Array[] = [];
+  private readonly stored: Uint8Array[] = Array.from({ length: PRESET_COUNT }, (_, slot) => simulatedPreset(slot));
+  private working: Uint8Array = simulatedPreset(0);
   private readonly reads = new Map<number, number>();
   private waiting: { resolve(data: Uint8Array): void; reject(error: Error): void } | null = null;
   private closed = false;
@@ -119,10 +138,23 @@ export class SimulatedGuitar implements Transport {
     if (message[6] === 0x21 && slot < PRESET_COUNT) {
       const count = (this.reads.get(slot) ?? 0) + 1;
       this.reads.set(slot, count);
-      let preset = simulatedPreset(slot);
+      let preset: Uint8Array = this.stored[slot]!.slice();
       if (this.options.corrupt) preset = this.options.corrupt(slot, preset, count);
       const data = pack7(preset.slice(decodeWord(message, 8), decodeWord(message, 14) + 1));
       return reply(...message.slice(6, 20), ...encodeWord(PRESET_BYTES), ...data);
+    }
+    if (message[6] === 0x43 && message.length === 20 + PRESET_BYTES * 2) {
+      this.working = Uint8Array.from({ length: PRESET_BYTES }, (_, i) => message[19 + i * 2]! | (message[20 + i * 2]! << 4));
+      return reply(0x71);
+    }
+    if (message[6] === 0x61 && slot < PRESET_COUNT) {
+      if (!this.options.ignoreStores) {
+        const words = presetWords(this.working);
+        [0x30, 0x32, 0x32, 0x33].forEach((digit, i) => (words[WORD.versionStamp + i] = digit));
+        words[WORD.checksum] = presetChecksum(words);
+        this.stored[slot] = presetBytes(words);
+      }
+      return reply(0x71);
     }
     throw new Error("The simulated guitar was sent a message it does not know");
   }

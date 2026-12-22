@@ -4,7 +4,10 @@ import { Guitar } from "../src/device/guitar";
 import { Link } from "../src/device/link";
 import { SimulatedGuitar, simulatedPreset } from "../src/device/simulator";
 import { fromHex } from "../src/protocol/bytes";
-import { isReadOnly } from "../src/protocol/guard";
+import { GuitarPreset } from "../src/editor/guitar-preset";
+import { assertStore, isReadOnly, storableSlots } from "../src/protocol/guard";
+import { loadPresetRequest, storePresetRequest } from "../src/protocol/messages";
+import { summarizePreset } from "../src/protocol/preset";
 
 const never = new AbortController().signal;
 
@@ -113,4 +116,62 @@ it("the link refuses to send a write", async () => {
   const link = new Link(simulator);
   await expect(link.send(fromHex("F0 00 01 0C 07 05 61 00 F7"))).rejects.toThrow(/Blocked/);
   expect(simulator.received).toHaveLength(0);
+});
+
+describe("storing a preset", () => {
+  const edited = () => {
+    const preset = GuitarPreset.fromBytes(simulatedPreset(20));
+    return preset.withSettings({ ...preset.settings, name: "Mine" }).toBytes();
+  };
+  async function backedUp(options = {}) {
+    const simulator = new SimulatedGuitar(options);
+    const guitar = await Guitar.connect(simulator);
+    await guitar.readAll(() => {}, never);
+    return { simulator, guitar };
+  }
+
+  it("is refused before a complete backup", async () => {
+    const simulator = new SimulatedGuitar();
+    const guitar = await Guitar.connect(simulator);
+    await expect(guitar.storePreset(0, edited())).rejects.toThrow(/can't be stored/);
+    expect(simulator.received.every(isReadOnly)).toBe(true);
+  });
+
+  it("is refused when the backup had damaged presets or the guitar type is unknown", async () => {
+    const corrupt = (slot: number, data: Uint8Array) => (slot === 7 ? data.fill(1, 0, 9) : data);
+    expect((await backedUp({ corrupt })).guitar.storableSlots).toEqual([]);
+    expect(storableSlots(null)).toEqual([]);
+  });
+
+  it("only reaches the Custom or User banks", async () => {
+    const { guitar } = await backedUp();
+    expect(guitar.storableSlots).toEqual([0, 1, 2, 3, 4, 55, 56, 57, 58, 59]);
+    await expect(guitar.storePreset(5, edited())).rejects.toThrow(/can't be stored/);
+    expect(storableSlots(6)).toHaveLength(20);
+  });
+
+  it("stores, and accepts the version stamp the guitar adds", async () => {
+    const { guitar, simulator } = await backedUp();
+    await guitar.storePreset(56, edited());
+    const writes = simulator.received.filter((m) => !isReadOnly(m));
+    expect(writes.map((m) => [m[6], m.length])).toEqual([[0x43, 6572], [0x61, 9]]);
+    const { presets } = await guitar.readAll(() => {}, never);
+    expect(summarizePreset(presets[56]!)).toMatchObject({ name: "Mine", checksumOk: true });
+    expect(presets[55]).toEqual(simulatedPreset(55));
+  });
+
+  it("notices when the guitar says yes but stores nothing", async () => {
+    const { guitar } = await backedUp({ ignoreStores: true });
+    await expect(guitar.storePreset(56, edited())).rejects.toThrow(/didn't store/);
+  });
+
+  it("only allows whole, valid presets", () => {
+    const slots = [0];
+    const good = loadPresetRequest(edited()).bytes;
+    expect(() => assertStore(good, slots)).not.toThrow();
+    expect(() => assertStore(good.with(500, good[500]! ^ 1), slots)).toThrow(/Blocked/);
+    expect(() => assertStore(good.with(14, 1), slots)).toThrow(/Blocked/); // another address
+    expect(() => assertStore(storePresetRequest(1).bytes, slots)).toThrow(/Blocked/);
+    expect(() => assertStore(fromHex("F0 00 01 0C 07 05 56 F7"), slots)).toThrow(/Blocked/);
+  });
 });

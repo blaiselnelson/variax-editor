@@ -10,48 +10,66 @@
     <main>
       <header>
         <h1>Variax Editor</h1>
-        <p>Reads and backs up a Variax HD guitar. This version can't change anything stored on it.</p>
+        <p>Back up a Variax HD guitar and edit its presets. <span id="write-state">Saving to the guitar is switched off.</span></p>
       </header>
       <p id="simulated" class="banner" hidden>Simulated guitar. None of this comes from a real instrument.</p>
+
+      <p id="writes-on" class="banner bad" hidden>
+        Storing to the guitar is switched on. It has never been tried on a real guitar. Keep a backup file before using it.
+      </p>
 
       <div class="actions">
         <button id="connect" class="primary">Connect guitar</button>
         <button id="backup" class="primary" hidden>Back up guitar</button>
         <button id="cancel" hidden>Cancel</button>
         <button id="disconnect" hidden>Disconnect</button>
-        <button id="open">Open a backup</button>
+        <button id="open">Open a file</button>
         <button id="save-log" hidden>Save connection log</button>
-        <input id="file" type="file" accept=".json" hidden />
+        <input id="file" type="file" accept=".json,.whd,.bnk,.bun,.ast" hidden />
       </div>
       <p id="status" role="status"></p>
       <progress id="progress" max="60" value="0" aria-label="Presets read" hidden></progress>
 
+      <section id="guitar" hidden>
+        <h2 id="guitar-name"></h2>
+        <p id="guitar-detail"></p>
+        <details>
+        <summary>Tuning knob</summary>
+        <table>
+          <thead><tr><th>Position</th><th>Name</th><th>Strings, low to high</th></tr></thead>
+          <tbody id="tunings"></tbody>
+        </table>
+        </details>
+      </section>
+
+      <div id="editor" hidden>
+        <div class="file-bar">
+          <h2 id="document-title"></h2>
+          <div class="actions">
+            <button id="undo">Undo</button>
+            <button id="redo">Redo</button>
+            <button id="save">Save a copy</button>
+          </div>
+        </div>
+        <div class="columns">
+          <section aria-label="Presets"><div id="preset-list"></div></section>
+          <section id="preset" aria-label="Selected preset"></section>
+        </div>
+      </div>
+
       <section id="setup">
-        <h2>Before you connect</h2>
+        <h2>Connect a guitar</h2>
         <ol>
           <li>Quit Workbench HD, Line 6 Central and Line 6 Monkey. Only one program can use the interface.</li>
           <li>Connect the guitar to the Variax USB Interface, and the interface to your computer.</li>
           <li>Plug a 1/4" cable into the guitar's output jack. The guitar stays off without it.</li>
           <li>Click Connect guitar and choose the Variax interface.</li>
         </ol>
-      </section>
-
-      <section id="guitar" hidden>
-        <h2 id="guitar-name"></h2>
-        <p id="guitar-detail"></p>
-        <h3>Tuning knob</h3>
-        <table>
-          <thead><tr><th>Position</th><th>Name</th><th>Strings, low to high</th></tr></thead>
-          <tbody id="tunings"></tbody>
-        </table>
-      </section>
-
-      <section id="presets" hidden>
-        <h3>Stored presets</h3>
-        <table>
-          <thead><tr><th>Knob</th><th>Pickup</th><th>Name</th><th>Own tuning</th><th>Pitch shift</th></tr></thead>
-          <tbody id="preset-rows"></tbody>
-        </table>
+        <h2>All bodies and pickups</h2>
+        <p>A backup only contains the sounds your guitar's presets use. Workbench HD's own <code>WB2Base.ast</code> file has all of them. It is read on this computer and not sent anywhere.</p>
+        <p>On a Mac, find Workbench HD in Finder, right-click it, choose Show Package Contents and look in Contents, then Resources. Copy the file to your desktop, then click Open a file.</p>
+        <h2>No guitar at hand?</h2>
+        <p>Open a backup made here, or a Workbench HD preset, bank or bundle. Or <a href="?demo">try a simulated guitar</a>.</p>
       </section>
     </main>
     <script type="module" src="/src/app/main.ts"></script>
