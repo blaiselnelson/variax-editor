@@ -5,11 +5,19 @@
 import { BODIES, PICKUPS, type PartName } from "./catalog";
 import { isContainer, latin1, parseChunks, writeChunk, type Chunk, type Container } from "./iff";
 import type { EditablePreset, Part } from "./preset";
-import { fromDb, round, sameValues, toDb, validateChange, type Settings } from "./settings";
+import { PART_SETTINGS, round, sameValues, validateChange, type PartSetting, type Settings } from "./settings";
 
 const PICKUP_GROUPS = ["PUP1", "PUP2", "PUP3"];
 /** How many parameters each group must have for the preset to be complete. */
 const GROUP_SIZES = { PUP1: 5, PUP2: 5, PUP3: 5, BODY: 11, STRG: 6, ALTT: 7, PIFX: 13 };
+const PART_KEYS: Record<PartSetting, Key> = {
+  volumeResistance: "BODY:1",
+  volumeTaper: "BODY:2",
+  toneResistance: "BODY:3",
+  toneCapacitance: "BODY:4",
+  polarity: "BODY:7",
+  wiring: "BODY:8",
+};
 const PER_STRING = [0, 1, 2, 3, 4, 5];
 
 type Key = `${string}:${number}`;
@@ -64,8 +72,11 @@ export class WorkbenchPreset implements EditablePreset {
       pickups: PICKUP_GROUPS.map((group) => ({
         on: number(`${group}:1`) !== 0,
         levelDb: round(number(`${group}:4`), 0.1),
+        position: round(number(`${group}:2`), 0.01),
+        angle: round(number(`${group}:3`), 0.01),
       })),
-      stringLevelsDb: strings("STRG", 0, toDb),
+      parts: Object.fromEntries(PART_SETTINGS.map((part) => [part, number(PART_KEYS[part])])) as Settings["parts"],
+      stringLevels: strings("STRG", 0, percent),
       tuningOn: number("ALTT:0") !== 0,
       tuning: strings("ALTT", 1, semitones),
       pitchShiftOn: number("PIFX:0") !== 0,
@@ -96,10 +107,16 @@ export class WorkbenchPreset implements EditablePreset {
     }
     if (after.magneticBlend !== before.magneticBlend) changes.set("BODY:10", share(after.magneticBlend));
     after.pickups.forEach((pickup, i) => {
-      if (pickup.on !== before.pickups[i]!.on) changes.set(`${PICKUP_GROUPS[i]!}:1`, Number(pickup.on));
-      if (pickup.levelDb !== before.pickups[i]!.levelDb) changes.set(`${PICKUP_GROUPS[i]!}:4`, pickup.levelDb);
+      const [group, old] = [PICKUP_GROUPS[i]!, before.pickups[i]!];
+      if (pickup.on !== old.on) changes.set(`${group}:1`, Number(pickup.on));
+      if (pickup.position !== old.position) changes.set(`${group}:2`, pickup.position);
+      if (pickup.angle !== old.angle) changes.set(`${group}:3`, pickup.angle);
+      if (pickup.levelDb !== old.levelDb) changes.set(`${group}:4`, pickup.levelDb);
     });
-    if (!sameValues(after.stringLevelsDb, before.stringLevelsDb)) strings("STRG", 0, after.stringLevelsDb, fromDb);
+    for (const part of PART_SETTINGS) {
+      if (after.parts[part] !== before.parts[part]) changes.set(PART_KEYS[part], after.parts[part]);
+    }
+    if (!sameValues(after.stringLevels, before.stringLevels)) strings("STRG", 0, after.stringLevels, share);
     if (after.tuningOn !== before.tuningOn) changes.set("ALTT:0", Number(after.tuningOn));
     if (!sameValues(after.tuning, before.tuning)) strings("ALTT", 1, after.tuning, same);
     if (after.pitchShiftOn !== before.pitchShiftOn) changes.set("PIFX:0", Number(after.pitchShiftOn));

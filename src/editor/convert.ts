@@ -3,7 +3,7 @@
  * HD does it: take the body's data, lay the pickups over it, then write each
  * setting. Rules from VariaxWorkbench (src/families/workbench_hd/program.rs).
  */
-import { textToWords } from "../protocol/bytes";
+import { floatWords, textToWords } from "../protocol/bytes";
 import { PITCH_SHIFT_FLAGS, WORD, presetChecksum } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
 import { GuitarPreset, PICKUP_SCALE, TONE_NOT_SAVED, VOLUME_SCALE, fraction, swapPickupCode, type GuitarPart } from "./guitar-preset";
@@ -11,19 +11,14 @@ import type { SoundLibrary } from "./sound-library";
 import type { WorkbenchPreset } from "./workbench-preset";
 
 /** Whole numbers copied as they are: BODY parameter, then word. */
-const CONTROL_WORDS = [[1, 1000], [2, 1001], [3, 1002], [4, 1003], [7, 1005], [8, 999]] as const;
-const PICKUP_POSITION = 1011;
-const PICKUP_ANGLE = 1017;
-
-/** The guitar's floating point: exponent word, then a 24-bit signed fraction. */
-export function floatWords(value: number): [number, number] {
-  const view = new DataView(new ArrayBuffer(4));
-  view.setFloat32(0, value);
-  const bits = view.getUint32(0);
-  if ((bits & 0x7fffffff) === 0) return [0, 0];
-  const digits = (bits >>> 1) & 0x3fffff;
-  return [((bits >>> 23) & 0xff) + 1, bits >>> 31 ? (digits ^ 0x3fffff) | 0x800000 : digits | 0x400000];
-}
+const CONTROL_WORDS = [
+  [1, WORD.volumeResistance],
+  [2, WORD.volumeTaper],
+  [3, WORD.toneResistance],
+  [4, WORD.toneCapacitance],
+  [7, WORD.polarity],
+  [8, WORD.wiring],
+] as const;
 
 function guitarPart(parts: readonly GuitarPart[], catalog: readonly PartName[], workbenchId: number): GuitarPart {
   const code = catalog.find((p) => p.workbenchId === workbenchId)?.code;
@@ -53,8 +48,8 @@ export function toGuitarPreset(preset: WorkbenchPreset, library: SoundLibrary): 
   for (const i of [0, 1, 2]) {
     const group = `PUP${i + 1}`;
     if (value(group, 1) !== 0) on |= 1 << i;
-    words.splice(PICKUP_POSITION + i * 2, 2, ...floatWords(value(group, 2)));
-    words.splice(PICKUP_ANGLE + i * 2, 2, ...floatWords(value(group, 3)));
+    words.splice(WORD.pickupPosition + i * 2, 2, ...floatWords(value(group, 2)));
+    words.splice(WORD.pickupAngle + i * 2, 2, ...floatWords(value(group, 3)));
     words[WORD.pickupLevel + i] = gain(value(group, 4), PICKUP_SCALE);
   }
   words[WORD.pickupsOn] = swapPickupCode(on === 7 ? 6 : on); // all three isn't possible: Workbench HD drops the first

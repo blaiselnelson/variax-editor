@@ -9,9 +9,9 @@ import { GuitarPreset } from "../src/editor/guitar-preset";
 import { PITCH_FILTERS } from "../src/editor/pitch-filters";
 import { TWELVE_STRING, type Settings } from "../src/editor/settings";
 import { WorkbenchFile } from "../src/editor/workbench-preset";
-import { fromHex } from "../src/protocol/bytes";
+import { floatFromWords, floatWords, fromHex } from "../src/protocol/bytes";
 import { WORD, presetChecksum, presetWords } from "../src/protocol/preset";
-import { floatWords, toGuitarPreset } from "../src/editor/convert";
+import { toGuitarPreset } from "../src/editor/convert";
 import { SoundLibrary } from "../src/editor/sound-library";
 import { bankFile, bundleFile, chunk, presetFile, soundFile } from "./workbench-fixture";
 
@@ -58,7 +58,8 @@ describe("editing the guitar's format", () => {
     ["magnetic blend", { magneticBlend: 25 }, [1066, 1067]],
     ["tuning", { tuning: [-2, 0, 0, 0, 0, 0] }, [1057]],
     ["tuning switch", { tuningOn: true }, [1058]],
-    ["string level", { stringLevelsDb: [0, 0, 0, 0, 0, -6] }, [1059]],
+    ["string level", { stringLevels: [100, 100, 100, 100, 100, 50] }, [1059]],
+    ["parts", { parts: { volumeResistance: 5, volumeTaper: 1, toneResistance: 6, toneCapacitance: 7, polarity: 1, wiring: 0 } }, [999, 1000, 1001, 1002, 1003, 1005]],
     ["shift mix", { pitchShiftMix: [30, 30, 30, 30, 30, 50] }, [752, 758]],
   ])("writes only the %s", (_name, changes, expected) => {
     const before = guitarPreset();
@@ -70,11 +71,34 @@ describe("editing the guitar's format", () => {
 
   // Values listed in VariaxWorkbench's docs/reference/jtv-wire-transactions.md
   it("encodes levels and pitches as Workbench HD does", () => {
-    const levels = words(edit({ stringLevelsDb: [0, -1, -6, -12, -18, 0] })).slice(1059, 1065).reverse();
-    expect(levels.slice(1, 5)).toEqual([0x721482, 0x4026e6, 0x2026f3, 0x101d3f]);
+    const levels = [-1, -6, -12, -18].map((levelDb) => {
+      const start = guitarPreset();
+      const pickups = start.settings.pickups.with(0, { ...start.settings.pickups[0]!, levelDb });
+      return words(edit({ pickups }, start))[771]!;
+    });
+    expect(levels).toEqual([0x721482, 0x4026e6, 0x2026f3, 0x101d3f].map((w) => Math.round(w / 16)));
     const pitches = words(edit({ tuning: [-12, -1, 0, 1, 12, 0] })).slice(1052, 1058).reverse();
     expect(pitches).toEqual([0x800001, 0xf55555, 0, 0x0aaaab, 0x7fffff, 0]);
     expect(words(edit({ volumeDb: -1 }, edit({ volumeDb: -6 })))[875]).toBe(Math.round(0x721482 / 2));
+  });
+
+  it("reads back the floating point values it writes", () => {
+    for (const value of [0, 0.1, 1.5, 6.15, 9.5, 45, -0.1, -7.5, -45]) {
+      const [exponent, digits] = floatWords(value);
+      expect(floatFromWords(exponent, digits)).toBeCloseTo(value, 4);
+    }
+  });
+
+  it("reads zero whatever its exponent", () => {
+    expect(floatFromWords(0xffffff, 0)).toBe(0);
+  });
+
+  it("moves and turns one pickup without touching the others", () => {
+    const start = guitarPreset();
+    const pickups = start.settings.pickups.with(1, { ...start.settings.pickups[1]!, position: 3, angle: -12.5 });
+    const after = edit({ pickups }, start);
+    expect(changedWords(start, after).every((i) => [1013, 1014, 1019, 1020].includes(i))).toBe(true);
+    expect(after.settings.pickups).toEqual(pickups);
   });
 
   it("encodes each pickup combination", () => {
@@ -101,6 +125,9 @@ describe("editing the guitar's format", () => {
     expect(() => edit({ volumeDb: 30 })).toThrow(/between/);
     expect(() => edit({ tuning: [-13, 0, 0, 0, 0, 0] })).toThrow(/between/);
     expect(() => edit({ pitchShift: [5, 0, 0, 0, 0, 0] })).toThrow(/semitone/);
+    expect(() => edit({ parts: { ...guitarPreset().settings.parts, wiring: 2 } })).toThrow(/no such part/);
+    const pickups = guitarPreset().settings.pickups;
+    expect(() => edit({ pickups: pickups.with(0, { ...pickups[0]!, position: 12 }) })).toThrow(/position/);
     expect(() => edit({ volumeDb: NaN })).toThrow(/between/);
   });
 
@@ -162,10 +189,10 @@ describe("Workbench HD files", () => {
   it("save edits, and only those", () => {
     const file = new WorkbenchFile(bank);
     const original = file.presets[1]!;
-    const pickups = original.settings.pickups.with(1, { on: true, levelDb: -2 }).with(2, { on: false, levelDb: 0 });
+    const pickups = original.settings.pickups.with(1, { on: true, levelDb: -2, position: 4.2, angle: -7.5 }).with(2, { ...original.settings.pickups[2]!, on: false });
     const changes = {
       name: "Renamed", volumeDb: -4.5, tone: null, pickups, tuning: [0, 0, 0, 0, 0, -1],
-      stringLevelsDb: [0, 0, -6, 0, 0, 0], pitchShiftOn: true, ...TWELVE_STRING,
+      stringLevels: [100, 100, 40, 100, 100, 0], parts: { ...original.settings.parts, toneCapacitance: 7, wiring: 1 }, pitchShiftOn: true, ...TWELVE_STRING,
     };
     const edited = original.withSettings({ ...original.settings, ...changes });
     const saved = new WorkbenchFile(file.write(file.presets.with(1, edited)));
@@ -277,8 +304,8 @@ describe("the user's own Workbench HD sounds", () => {
     expect(built.settings).toEqual(source.settings);
     expect(built.body!.name).toBe(source.body!.name);
     expect(built.pickups.map((p) => p!.name)).toEqual(source.pickups.map((p) => p!.name));
-    expect(words(built).slice(999, 1004)).toEqual([6, 4, 3, 2, 1]);
-    expect(words(built)[1005]).toBe(5);
+    expect(words(built).slice(999, 1004)).toEqual([0, 4, 1, 3, 5]);
+    expect(words(built)[1005]).toBe(1);
     expect(words(built).slice(1011, 1013)).toEqual(floatWords(1.5));
     expect(words(built).slice(1017, 1019)).toEqual(floatWords(10));
     expect(words(built)[500]).toBe(library.bodies[2]!.words[500]);
@@ -286,7 +313,7 @@ describe("the user's own Workbench HD sounds", () => {
 
   it("encode every setting the same whether converted or edited", () => {
     const source = workbench().presets[1]!;
-    const changes = { volumeDb: -7.3, tone: 33, magneticBlend: 61, tuningOn: false, tuning: [-5, 1, 0, 7, 12, -12], stringLevelsDb: [0, -3, -6, -1.5, 0, -20] };
+    const changes = { volumeDb: -7.3, tone: 33, magneticBlend: 61, tuningOn: false, tuning: [-5, 1, 0, 7, 12, -12], stringLevels: [100, 71, 50, 85, 100, 0], parts: { volumeResistance: 0, volumeTaper: 0, toneResistance: 6, toneCapacitance: 0, polarity: 0, wiring: 1 } };
     const settings = { ...source.settings, ...changes, pitchShiftOn: true, ...TWELVE_STRING };
     const edited = toGuitarPreset(source, library).withSettings(settings);
     expect(changedWords(toGuitarPreset(source.withSettings(settings), library), edited)).toEqual([]);

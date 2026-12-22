@@ -29,7 +29,7 @@ function revealChoice(picker: HTMLElement): void {
 export class EditorView {
   private doc: EditorDocument | null = null;
   private selected = 0;
-  private view: FormView = { tab: "pickups", pickup: 0 };
+  private view: FormView = { tab: "pickups", pickup: 2 };
   /** Which choices the pickers were last scrolled to. */
   private scrolledTo = "";
   private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
