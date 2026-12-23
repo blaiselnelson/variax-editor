@@ -3,14 +3,14 @@
  * dist/index.html. Electron carries the USB support of Chrome, which the web
  * view built into macOS lacks.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { app, BrowserWindow, dialog, Menu, net, session, shell } from "electron";
-import { findUpdate, isDownload } from "./updates.js";
+import { download, isReleaseLink, latestRelease, releasePage } from "./releases.js";
 
-const PAGE = app.isPackaged
-  ? join(import.meta.dirname, "page", "index.html")
-  : join(import.meta.dirname, "..", "dist", "index.html");
+// Next to this file in the app and in an update, but not while developing.
+const BUILT = join(import.meta.dirname, "page", "index.html");
+const PAGE = existsSync(BUILT) ? BUILT : join(import.meta.dirname, "..", "dist", "index.html");
 const PROJECT = "https://github.com/blaiselnelson/variax-editor";
 /** The Line 6 Variax USB Interface, as in src/device/webusb.ts. */
 const isVariaxInterface = (device) => device.vendorId === 0x0e41 && device.productId === 0x534d;
@@ -19,8 +19,10 @@ const isVariaxInterface = (device) => device.vendorId === 0x0e41 && device.produ
 const options = { "untested-storing": false, demo: false };
 /** @type {BrowserWindow | null} */
 let window = null;
-/** A newer version, once one is found: `{ version, url }`. */
-let update = null;
+/** What boot.js offers: which version this is, and how to install another. */
+let program;
+/** What the page should say about versions: `{ kind, version, url }`. */
+let notice = null;
 
 /** The options that the page on show was really loaded with. */
 function readOptions() {
@@ -36,22 +38,59 @@ function loadPage(wanted) {
 }
 
 /** The page shows the notice, so that it never covers anything or interrupts work. */
-function showUpdate() {
-  if (!update || !window) return;
-  const script = `dispatchEvent(new CustomEvent("app-update", { detail: ${JSON.stringify(update)} }))`;
+function showNotice() {
+  if (!notice || !window) return;
+  const script = `dispatchEvent(new CustomEvent("app-update", { detail: ${JSON.stringify(notice)} }))`;
   window.webContents.executeJavaScript(script).catch(() => {});
 }
 
-/** When the app opens, `asked` is false and only good news is shown. */
-async function checkForUpdate(asked) {
-  let message = `No version newer than ${app.getVersion()} was found.`;
+/**
+ * Fetches a newer version for the next start. It never restarts the app: that
+ * could cost unsaved work, or cut off the guitar. Returns what to tell a user
+ * who asked, or null when the page shows it.
+ */
+async function lookForUpdate() {
+  const fetch = (...request) => net.fetch(...request);
+  let latest;
   try {
-    update = await findUpdate(app.getVersion(), (...request) => net.fetch(...request));
-    if (update) return showUpdate();
-  } catch {
-    message = "Couldn't check for a new version. Check your internet connection and try again.";
+    latest = await latestRelease(fetch);
+  } catch (error) {
+    console.error(error);
+    return "Couldn't check for a new version. Check your internet connection and try again.";
   }
-  if (asked && window) await dialog.showMessageBox(window, { message, buttons: ["OK"] });
+  if (!latest || !program.isNewer(latest.version, program.version)) return `No version newer than ${program.version} was found.`;
+  let ready = null;
+  if (program.updatesItself && latest.update) {
+    try {
+      ready = program.install(await download(latest.update, fetch));
+    } catch (error) {
+      console.error(error);
+      return `Version ${latest.version} is out, but it wasn't installed. ${error.message}`;
+    }
+  }
+  notice = ready
+    ? { kind: "ready", version: ready }
+    : { kind: "download", version: latest.version, url: latest.dmg ?? releasePage(latest.version) };
+  showNotice();
+  return null;
+}
+
+/** When the app opens, `asked` is false and problems are kept quiet. */
+async function checkForUpdate(asked) {
+  const message = await lookForUpdate();
+  if (message && asked && window) await dialog.showMessageBox(window, { message, buttons: ["OK"] });
+}
+
+/** Tells boot.js that this version works, and the user when it is a new one. */
+async function pageLoaded() {
+  const works = await window?.webContents.executeJavaScript('document.querySelector("#theme").textContent !== ""').catch(() => false);
+  if (!works) return;
+  program.started();
+  const seen = join(app.getPath("userData"), "last-version.txt");
+  const last = existsSync(seen) ? readFileSync(seen, "utf8") : program.version;
+  if (program.isNewer(program.version, last)) notice ??= { kind: "updated", version: program.version, url: releasePage(program.version) };
+  writeFileSync(seen, program.version);
+  showNotice();
 }
 
 async function setOption(name, on) {
@@ -156,12 +195,12 @@ function openWindow() {
     },
   });
   const { webContents } = window;
-  // The download button of the update notice goes to the browser. Nothing else may open a window.
+  // The links of the update notice go to the browser. Nothing else may open a window.
   webContents.setWindowOpenHandler(({ url }) => {
-    if (isDownload(url)) void shell.openExternal(url);
+    if (isReleaseLink(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
-  webContents.on("did-finish-load", showUpdate); // again after a reload
+  webContents.on("did-finish-load", () => void pageLoaded()); // also after a reload
   // Also stops a file dropped on the window from replacing the page.
   webContents.on("will-navigate", (event) => event.preventDefault());
   // Chrome asks this by itself. Electron would refuse to close without a word.
@@ -180,10 +219,9 @@ function openWindow() {
   void loadPage(options);
 }
 
-// Two copies would compete for the USB interface.
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
+export function run(offered) {
+  program = offered;
+  app.setAboutPanelOptions({ applicationVersion: program.version, version: `Electron ${process.versions.electron}` });
   app.on("second-instance", () => {
     if (window?.isMinimized()) window.restore();
     window?.focus();
