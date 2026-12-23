@@ -25,6 +25,10 @@ jobs:
         working-directory: desktop
       - run: npm run dmg
         working-directory: desktop
+        env:
+          # Sign in pull requests too: Apple silicon refuses unsigned programs.
+          # This exposes nothing, as forks don't get this repository's secrets.
+          CSC_FOR_PULL_REQUEST: "true"
       - uses: actions/upload-artifact@v7
         with:
           path: desktop/release/*.dmg
