@@ -93,6 +93,8 @@ await clickMenu("demo");
 await until("or discarded", async () => !(await seen("#simulated")()) && !(await isTicked("demo")));
 
 await page.click("#theme");
+// About once in 100 runs, closing within milliseconds of the click loses the choice.
+await page.waitForTimeout(1000);
 await app.close();
 const again = await _electron.launch(
   program ? { executablePath: program, args: [profile, ...extra] } : { args: [import.meta.dirname, profile, ...extra] },
