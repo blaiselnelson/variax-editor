@@ -108,6 +108,10 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.4rem; border: 2px solid transparent; background: none; font-size: 0.8125rem; line-height: 1.25; text-align: center; }
 .tile:hover { background: var(--bg); }
 .tile[aria-pressed="true"] { border-color: var(--accent); background: var(--bg); }
+.tile.missing { opacity: 0.45; }
+.tile.missing:disabled { cursor: default; }
+.tile.missing:focus-within { opacity: 1; }
+.tile input { width: 100%; padding: 0.2rem; font-size: inherit; text-align: center; }
 .tile .art { display: block; width: 100%; }
 .tile svg { display: block; width: 100%; filter: drop-shadow(0 0 0.7px var(--rim)) drop-shadow(0 0 0.5px var(--rim)); }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }

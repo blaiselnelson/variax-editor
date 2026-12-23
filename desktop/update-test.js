@@ -78,6 +78,8 @@ async function session(expected, { offer, bytes, says, asks, notice } = {}) {
   const page = await app.firstWindow();
   await until(`${expected} runs`, async () => (await page.textContent("h1")) === (expected === "the installed version" ? "Variax Editor" : `Test ${expected}`));
   await until("  and is marked as working", async () => (readStarts()[expected] ?? 0) === 0);
+  if (expected === "the installed version" && offer) await page.click("#theme"); // to light, before the first update
+  else await until("  and keeps the user's choices", async () => (await page.evaluate(() => document.documentElement.dataset.theme)) === "light");
   if (notice) await until(`  and says "${notice}"`, async () => (await page.textContent("#update")).includes(notice));
   if (offer) {
     await app.evaluate(({ net, dialog, shell, Menu }, { version, base64 }) => {

@@ -3,7 +3,7 @@ import { backupFilename, type Backup } from "../backup";
 import { fromHex, toHex } from "../protocol/bytes";
 import { bankNames, slotPosition } from "../protocol/models";
 import { summarizePreset } from "../protocol/preset";
-import { BODIES, PICKUPS } from "./catalog";
+import { BODIES, PICKUPS, type PartName } from "./catalog";
 import { GuitarPreset } from "./guitar-preset";
 import { toGuitarPreset } from "./convert";
 import type { EditablePreset, Part } from "./preset";
@@ -26,7 +26,12 @@ interface Format {
 
 function distinct(parts: readonly (Part | null)[]): Part[] {
   const byId = new Map(parts.filter((p) => p !== null).map((p) => [p.id, p]));
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...byId.values()].sort((a, b) => Number(!!a.missing) - Number(!!b.missing) || a.name.localeCompare(b.name));
+}
+
+/** Every part by name. In a list for distinct, parts with sound data come after these and replace them. */
+function named(catalog: readonly PartName[]): Part[] {
+  return catalog.map(({ code, name }) => ({ id: code, name, missing: true }));
 }
 
 export class EditorDocument {
@@ -63,9 +68,9 @@ export class EditorDocument {
         // replacing the last preset that uses a part would lose it. Where both
         // have a part, the later one wins: the guitar's own.
         bodies: (all, library) =>
-          distinct([...(library?.bodies ?? []), ...[...usable(presets), ...usable(all)].map((p) => p.body)]),
+          distinct([...named(BODIES), ...(library?.bodies ?? []), ...[...usable(presets), ...usable(all)].map((p) => p.body)]),
         pickups: (all, library) =>
-          distinct([...(library?.pickups ?? []), ...[...usable(presets), ...usable(all)].flatMap((p) => p.pickups)]),
+          distinct([...named(PICKUPS), ...(library?.pickups ?? []), ...[...usable(presets), ...usable(all)].flatMap((p) => p.pickups)]),
         save(all) {
           const edited: Backup = {
             ...backup,

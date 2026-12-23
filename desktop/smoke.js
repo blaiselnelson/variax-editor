@@ -58,6 +58,11 @@ const chosen = await app.evaluate(({ session }) => {
 assert.deepEqual(chosen.map((id) => id ?? null), ["variax", null]);
 console.log("ok  only the Variax interface is ever chosen");
 
+await page.getByText("try a simulated guitar").click();
+await until("the link on the first screen starts the simulated guitar", async () => (await seen("#simulated")()) && (await isTicked("demo")));
+await clickMenu("demo");
+await until("and the menu ends it", async () => !(await seen("#simulated")()) && !(await isTicked("demo")));
+
 await answerDialogs(0);
 await clickMenu("untested-storing");
 await until("storing stays off when the warning is cancelled", async () =>
@@ -79,6 +84,13 @@ assert.equal(JSON.parse(readFileSync(join(downloads, files()[0]), "utf8")).prese
 await page.click("#save");
 await until("saving again keeps the first file", async () => files().length === 2);
 await until("the store button is there", seen("#action-store-on-guitar-untested-"));
+
+await until("every body is listed", async () => (await page.locator("#bodies .tile").count()) === 24);
+await page.click("#labelling");
+await page.fill("#body-10601-label", "My banjo");
+await page.press("#body-10601-label", "Enter");
+await page.click("#labelling");
+await until("a body can get its own label", async () => (await page.textContent("#body-10601")) === "My banjo");
 
 await page.fill("#name", "Changed");
 await page.press("#name", "Enter");
