@@ -1,13 +1,14 @@
 import "./style.css";
 import { backupFilename, createBackup, parseBackup } from "../backup";
 import { Guitar } from "../device/guitar";
-import { SimulatedGuitar } from "../device/simulator";
+import { SimulatedGuitar, simulatedPreset } from "../device/simulator";
 import { openVariaxInterface, webUsbAvailable } from "../device/webusb";
 import { toHex } from "../protocol/bytes";
-import type { KnobTuning } from "../protocol/messages";
+import { PRESET_COUNT, type KnobTuning } from "../protocol/messages";
 import { formatTuning, modelName } from "../protocol/models";
 import { EditorDocument } from "../editor/document";
-import { SoundLibrary } from "../editor/sound-library";
+import { SoundLibrary, type Sounds } from "../editor/sound-library";
+import { BODIES, PICKUPS } from "../editor/catalog";
 import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
@@ -86,8 +87,25 @@ function showGuitar(modelType: number | null, version: string, tunings: KnobTuni
 }
 
 function openDocument(doc: EditorDocument): void {
-  element("setup").hidden = true;
+  element("demo").hidden = true;
   editor.open(doc);
+  if (doc.backup && !doc.backup.simulated) void keepSounds(doc.ownSounds);
+}
+
+/** Something to edit from the start, without a guitar or a file. */
+function openDemo(): void {
+  const info = { modelType: 1, identity: { version: "", versionDigits: "" }, tunings: [] };
+  const presets = Array.from({ length: PRESET_COUNT }, (_, slot) => simulatedPreset(slot));
+  openDocument(EditorDocument.fromBackup(createBackup(info, { presets, stringLevels: null }, true, new Date()), "Demo presets"));
+  element("demo").hidden = false;
+}
+
+/** Makes sounds available in every file from now on. False when they last only until the page closes. */
+function keepSounds(sounds: Sounds): Promise<boolean> {
+  return saveSounds(editor.addSounds(sounds)).then(
+    () => true,
+    (error) => (note(`saving sounds: ${String(error)}`), false),
+  );
 }
 
 /** Editing work is only lost on purpose. */
@@ -158,7 +176,11 @@ async function backUp(): Promise<void> {
       setStatus(`Backup saved, but ${bad} of 60 presets failed their checksum. They are marked below.`, true);
     } else {
       const levels = backup.stringLevels ? "" : " The guitar didn't report its string levels, so those are missing.";
-      setStatus(`Backup saved to your downloads. All 60 presets passed their checksums.${levels}`);
+      const { bodies, pickups } = doc.ownSounds;
+      setStatus(
+        `Backup saved to your downloads. All 60 presets passed their checksums. They hold the sounds of ${bodies.length} ` +
+          `of the ${BODIES.length} bodies and ${pickups.length} of the ${PICKUPS.length} pickups.${levels}`,
+      );
     }
   } catch (error) {
     if (cancelBackup.signal.aborted) {
@@ -179,11 +201,10 @@ async function openFile(file: File): Promise<void> {
     const data = new Uint8Array(await file.arrayBuffer());
     if (SoundLibrary.recognises(data)) {
       const library = new SoundLibrary(data);
-      editor.useLibrary(library);
-      const kept = await saveSounds(data).then(() => true, () => false);
+      const kept = await keepSounds(library);
       setStatus(
         `Loaded ${library.bodies.length} bodies and ${library.pickups.length} pickups from Workbench HD. ` +
-          "You can now use them in a backup, and paste Workbench HD presets into it. " +
+          "You can now use them in a backup. " +
           (kept ? "They are kept on this computer for next time." : "They couldn't be kept, so load the file again next time."),
       );
       return;
@@ -199,10 +220,9 @@ async function openFile(file: File): Promise<void> {
   }
 }
 
-/** Without the saved file everything still works, and the user can open it again. */
 async function restoreSounds(): Promise<void> {
-  const data = await savedSounds();
-  if (data) editor.useLibrary(new SoundLibrary(data));
+  const sounds = await savedSounds();
+  if (sounds) editor.addSounds(sounds);
 }
 
 function saveCopy(): void {
@@ -257,6 +277,7 @@ window.addEventListener("beforeunload", (event) => {
   if (editor.document?.unsaved) event.preventDefault();
 });
 
+openDemo();
 void restoreSounds().catch((error) => note(`saved sounds: ${String(error)}`));
 setUpThemeSwitch(element("theme"));
 setUpUpdateNotice(element("update"));

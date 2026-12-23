@@ -3,7 +3,7 @@
  * answers as docs/PROTOCOL.md describes. Its presets are made up: they hold
  * names, tunings and noise, not Line 6 sounds.
  */
-import { BODIES, PICKUPS } from "../editor/catalog";
+import { BODIES, PICKUPS, type PartName } from "../editor/catalog";
 import { PITCH_FILTERS } from "../editor/pitch-filters";
 import { encodeWord, floatWords, pack7, sameBytes, textToWords, decodeWord } from "../protocol/bytes";
 import { PRESET_BYTES, PRESET_COUNT, SESSION_ON, identityRequest, modelRequest, stringLevelsRequest } from "../protocol/messages";
@@ -46,8 +46,29 @@ function pitchWords(semitones: number[]): number[] {
   return semitones.map((s) => Math.round((s * 0x800000) / 12) & 0xffffff).reverse();
 }
 
+/** Bodies and pickup pairs for each bank. Together they are all there are, so that all can be tried. */
+const BANKS: readonly [bodies: readonly string[], pickups: readonly string[]][] = [
+  [["Neutral Body"], ["89"]],
+  [["T-Model Custom"], ["T-Model", "Wide Range Humbucker"]],
+  [["Spank"], ["Spank Single Coil"]],
+  [["Lester Flametop"], ["Lester", "Dogear 90"]],
+  [["Special Special", "Special Bird"], ["Special 90", "Mini Humbucker"]],
+  [["R-Billy G-Brand", "R-Billy Jetliner"], ["R-Billy D'Almond", "R-Billy Tron"]],
+  [["Chime FullCircle", "Chime FullCircle-12"], ["Toaster"]],
+  [["Semi BluesKing", "Semi Pokerface"], ["Semi Humbucker", "Semi 90"]],
+  [["Jazz Seventy Five", "Jazz Super Four"], ["Jazz 90"]],
+  [["Acoustic D", "Acoustic D12", "Acoustic 0", "Acoustic G12", "Acoustic J"], ["Spank Single Coil"]],
+  [["Masonite Plank", "Electric Sitar", "Resonator Biscuit Bridge", "Tricone Resonator", "Lester's Banjo"], ["Lipgloss", "Sitar"]],
+  [["Spank", "Lester Flametop"], ["Spank Single Coil", "Lester"]],
+];
+const codeOf = (catalog: readonly PartName[], name: string) => catalog.find((part) => part.name === name)!.code;
+
 export function simulatedPreset(slot: number): Uint8Array {
   const { bank, pickup } = slotPosition(slot);
+  const [bodies, pairs] = BANKS[bank]!;
+  const body = bodies[slot % 5 % bodies.length]!;
+  const pair = pairs[slot % 5 % pairs.length]!;
+  const pickups = [`${pair} Bridge`, pair === "Toaster" ? "Toaster Middle" : "Spank Single Coil Middle", `${pair} Neck`];
   const words = Array.from({ length: PRESET_BYTES / 3 }, (_, i) => ((slot + 1) * 7919 * (i + 13)) & 0xffffff);
   words[WORD.tone] = 0x1ff;
   words.splice(WORD.filters, PITCH_FILTERS.length, ...PITCH_FILTERS);
@@ -56,7 +77,7 @@ export function simulatedPreset(slot: number): Uint8Array {
   words.fill(0x266666, WORD.shiftWet, WORD.shiftWet + 6);
   words.fill(0x080000, WORD.pickupLevel, WORD.pickupLevel + 3);
   words[WORD.volume] = 0x400000;
-  for (let i = 0; i < 3; i++) words[WORD.pickupCode + i] = PICKUPS[(slot * 3 + i) % PICKUPS.length]!.code;
+  pickups.forEach((name, i) => (words[WORD.pickupCode + i] = codeOf(PICKUPS, name)));
   words[WORD.pickupsOn] = (slot % 6) + 1;
   words.splice(WORD.wiring, 5, 1, 3, 0, 3, 5);
   words[WORD.polarity] = 0;
@@ -65,8 +86,8 @@ export function simulatedPreset(slot: number): Uint8Array {
   words.fill(0x7fffff, WORD.stringLevels, WORD.stringLevels + 6);
   words[WORD.blendModel] = 0x7fffff;
   words[WORD.blendMagnetic] = 0;
-  words[WORD.bodyCode] = BODIES[bank * 2]!.code;
-  words[WORD.flags] = slot % 9 === 4 ? 0x010bef | PITCH_SHIFT_FLAGS : 0x010bef;
+  words[WORD.bodyCode] = codeOf(BODIES, body);
+  words[WORD.flags] = body.endsWith("12") ? 0x010bef | PITCH_SHIFT_FLAGS : 0x010bef;
   textToWords(`${bankNames(0)[bank]}-${pickup}`).forEach((w, i) => (words[WORD.name + i] = w));
   const tuning = slot % 7 === 3 ? TUNINGS[1 + (slot % 10)]![1] : TUNINGS[0]![1];
   pitchWords(tuning).forEach((w, i) => (words[WORD.tuning + i] = w));

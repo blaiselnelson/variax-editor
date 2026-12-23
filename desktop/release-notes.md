@@ -1,10 +1,9 @@
 The Mac app, for Apple silicon and Intel, with macOS 13 or newer.
 
-- "Try a simulated guitar" on the first screen now works.
-- All 24 bodies and 34 pickups are listed. Greyed-out ones need sound data from
-  your own copy of Workbench HD.
-- The app remembers `WB2Base.ast` after you open it once.
-- You can give bodies and pickups your own labels.
+- The editor opens right away, with demo presets to try everything on.
+- Workbench HD isn't needed. The sounds of bodies and pickups come from your own
+  guitar when you back it up, and the app remembers them.
+- Presets you make in the demo can be pasted into your guitar's backup.
 
 It isn't signed with a paid Apple account, so macOS blocks it the first time. The
 [README](https://github.com/blaiselnelson/variax-editor#get-the-mac-app) has the steps.

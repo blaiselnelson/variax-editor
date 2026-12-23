@@ -7,7 +7,8 @@ import { floatWords, textToWords } from "../protocol/bytes";
 import { PITCH_SHIFT_FLAGS, WORD, presetChecksum } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
 import { GuitarPreset, PICKUP_SCALE, TONE_NOT_SAVED, VOLUME_SCALE, fraction, swapPickupCode, type GuitarPart } from "./guitar-preset";
-import type { SoundLibrary } from "./sound-library";
+import type { EditablePreset } from "./preset";
+import type { Sounds } from "./sound-library";
 import type { WorkbenchPreset } from "./workbench-preset";
 
 /** Whole numbers copied as they are: BODY parameter, then word. */
@@ -20,14 +21,28 @@ const CONTROL_WORDS = [
   [8, WORD.wiring],
 ] as const;
 
-function guitarPart(parts: readonly GuitarPart[], catalog: readonly PartName[], workbenchId: number): GuitarPart {
-  const code = catalog.find((p) => p.workbenchId === workbenchId)?.code;
-  const part = parts.find((p) => p.id === code);
-  if (!part) throw new Error("This preset uses a body or pickup that isn't recognised.");
+function withSound(parts: readonly GuitarPart[], known: { name: string; code: number } | undefined): GuitarPart {
+  if (!known) throw new Error("This preset uses a body or pickup that isn't recognised.");
+  const part = parts.find((p) => p.id === known.code);
+  if (!part) throw new Error(`There is no sound data for ${known.name} yet. Open a backup of a guitar that uses it, then try again.`);
   return part;
 }
 
-export function toGuitarPreset(preset: WorkbenchPreset, library: SoundLibrary): GuitarPreset {
+function guitarPart(parts: readonly GuitarPart[], catalog: readonly PartName[], workbenchId: number): GuitarPart {
+  return withSound(parts, catalog.find((p) => p.workbenchId === workbenchId));
+}
+
+/** The same preset with other sound data, to give one made in the demo real sounds. */
+export function rebuild(preset: EditablePreset, sounds: Sounds): GuitarPreset {
+  const find = (parts: readonly GuitarPart[], part: EditablePreset["body"]) => withSound(parts, part ? { name: part.name, code: part.id } : undefined);
+  const words = [...find(sounds.bodies, preset.body).words];
+  words[WORD.checksum] = presetChecksum(words);
+  return preset.pickups
+    .reduce<GuitarPreset>((built, part, i) => built.withPickup(i, find(sounds.pickups, part)), new GuitarPreset(words))
+    .withSettings(preset.settings);
+}
+
+export function toGuitarPreset(preset: WorkbenchPreset, library: Sounds): GuitarPreset {
   const value = (group: string, index: number): number => {
     const number = preset.parameter(group, index);
     if (!Number.isFinite(number)) throw new Error("This preset has a setting that isn't a number.");

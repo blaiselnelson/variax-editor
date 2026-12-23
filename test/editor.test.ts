@@ -7,6 +7,7 @@ import { BODIES, PICKUPS } from "../src/editor/catalog";
 import { EditorDocument } from "../src/editor/document";
 import { GuitarPreset } from "../src/editor/guitar-preset";
 import { PITCH_FILTERS } from "../src/editor/pitch-filters";
+import type { Part } from "../src/editor/preset";
 import { TWELVE_STRING, type Settings } from "../src/editor/settings";
 import { WorkbenchFile } from "../src/editor/workbench-preset";
 import { floatFromWords, floatWords, fromHex } from "../src/protocol/bytes";
@@ -25,6 +26,12 @@ function changedWords(before: GuitarPreset, after: GuitarPreset): number[] {
 }
 function edit(changes: Partial<Settings>, preset = guitarPreset()): GuitarPreset {
   return preset.withSettings({ ...preset.settings, ...changes });
+}
+
+/** A guitar with the same preset in every slot: by default one with the Spank body. */
+async function backupWithFewSounds(slot = 10): Promise<Backup> {
+  const backup = await simulatedBackup();
+  return { ...backup, presets: backup.presets.map((p) => ({ ...p, data: backup.presets[slot]!.data })) };
 }
 
 async function simulatedBackup(): Promise<Backup> {
@@ -255,10 +262,23 @@ describe("the open document", () => {
   });
 
   it("lists every part, and marks those the backup has no sound data for", async () => {
-    const doc = EditorDocument.fromBackup(await simulatedBackup());
-    expect([doc.bodies.length, doc.pickups.length]).toEqual([BODIES.length, PICKUPS.length]);
-    expect(doc.bodies.filter((p) => !p.missing).map((p) => p.id).sort()).toEqual([...new Set(doc.presets.map((p) => p.body!.id))].sort());
-    expect(doc.pickups.some((p) => p.missing)).toBe(false);
+    const all = EditorDocument.fromBackup(await simulatedBackup());
+    expect([...all.bodies, ...all.pickups].filter((p) => p.missing)).toEqual([]);
+    const some = EditorDocument.fromBackup(await backupWithFewSounds());
+    expect([some.bodies.length, some.pickups.length]).toEqual([BODIES.length, PICKUPS.length]);
+    const available = (parts: readonly Part[]) => parts.filter((p) => !p.missing).map((p) => p.name);
+    expect(available(some.bodies)).toEqual(["Spank"]);
+    expect(available(some.pickups)).toEqual(["Spank Single Coil Bridge", "Spank Single Coil Middle", "Spank Single Coil Neck"]);
+  });
+
+  it("keeps a sound after its last preset is replaced, and takes more from other backups", async () => {
+    const doc = EditorDocument.fromBackup(await backupWithFewSounds());
+    doc.library = EditorDocument.fromBackup(await simulatedBackup()).ownSounds;
+    expect([...doc.bodies, ...doc.pickups].filter((p) => p.missing)).toEqual([]);
+    const banjo = doc.bodies.find((p) => p.name === "Lester's Banjo")!;
+    doc.replaceAll(new Map(doc.presets.map((p, i) => [i, p.withBody(banjo)])));
+    doc.library = null;
+    expect(doc.bodies.find((p) => p.name === "Spank")!.missing).toBeUndefined();
   });
 });
 
@@ -289,7 +309,7 @@ describe("the user's own Workbench HD sounds", () => {
     doc.library = library;
     expect([doc.bodies.length, doc.pickups.length]).toEqual([24, 34]);
     expect([...doc.bodies, ...doc.pickups].some((p) => p.missing)).toBe(false);
-    const sitar = doc.bodies.find((p) => p.name === "Electric Sitar")!;
+    const sitar = library.bodies.find((p) => p.name === "Electric Sitar")!;
     const pickup = library.pickups[30]!;
     const after = doc.presets[0]!.withBody(sitar).withPickup(1, pickup) as GuitarPreset;
     expect(after.body!.name).toBe("Electric Sitar");
@@ -321,19 +341,32 @@ describe("the user's own Workbench HD sounds", () => {
     expect(changedWords(toGuitarPreset(source.withSettings(settings), library), edited)).toEqual([]);
   });
 
-  it("are needed to paste a Workbench HD preset into a backup", async () => {
-    const backup = await simulatedBackup();
-    const [target, source] = [EditorDocument.fromBackup(backup), EditorDocument.fromWorkbenchFile("a.bnk", Uint8Array.from(bankFile(["1", "2", "3", "4", "5"])))];
-    expect(() => target.adopt(source.presets[0]!, source)).toThrow(/WB2Base/);
+  it("are needed to paste a Workbench HD preset, unless the guitar has them", async () => {
+    const [target, source] = [EditorDocument.fromBackup(await backupWithFewSounds(0)), EditorDocument.fromWorkbenchFile("a.bnk", Uint8Array.from(bankFile(["1", "2", "3", "4", "5"])))];
+    expect(() => target.adopt(source.presets[0]!, source)).toThrow(/no sound data for/);
     target.library = library;
     expect(target.adopt(source.presets[0]!, source).settings.name).toBe("1");
     expect(() => source.adopt(target.presets[0]!, target)).toThrow(/can't be turned/);
+    const complete = EditorDocument.fromBackup(await simulatedBackup());
+    expect(complete.adopt(source.presets[0]!, source).settings).toEqual(source.presets[0]!.settings);
   });
 
-  it("never let simulated presets into a real backup", async () => {
-    const backup = await simulatedBackup();
-    const [simulated, real] = [EditorDocument.fromBackup(backup), EditorDocument.fromBackup({ ...backup, simulated: false })];
-    expect(() => real.adopt(simulated.presets[0]!, simulated)).toThrow(/simulated/);
-    expect(simulated.adopt(real.presets[0]!, real)).toBe(real.presets[0]);
+  it("replace the made-up ones when a demo preset goes into a real backup", async () => {
+    const demo = EditorDocument.fromBackup(await simulatedBackup());
+    const real = EditorDocument.fromBackup({ ...(await backupWithFewSounds()), simulated: false });
+    const name = "Lester's Banjo";
+    const slot = demo.presets.findIndex((p) => p.body!.name === name);
+    const made = demo.presets[slot]!.withSettings({ ...demo.presets[slot]!.settings, name: "Mine", volumeDb: -3, pitchShiftOn: true, ...TWELVE_STRING });
+    expect(() => real.adopt(made, demo)).toThrow(/no sound data for Lester's Banjo/);
+    real.library = library;
+    const pasted = real.adopt(made, demo) as GuitarPreset;
+    expect(pasted.locked).toBeNull();
+    expect(pasted.settings).toEqual(made.settings);
+    expect([pasted.body!.name, ...pasted.pickups.map((p) => p!.name)]).toEqual([name, ...made.pickups.map((p) => p!.name)]);
+    const banjo = library.bodies.find((p) => p.name === name)!;
+    for (const word of [500, 200, 800, 1070]) expect(words(pasted)[word]).toBe(banjo.words[word]);
+    const neck = library.pickups.find((p) => p.name === made.pickups[2]!.name)!;
+    expect(words(pasted).slice(969, 998)).toEqual(neck.words.slice(911, 940));
+    expect(demo.adopt(real.presets[0]!, real)).toBe(real.presets[0]);
   });
 });

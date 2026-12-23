@@ -1,12 +1,12 @@
 /**
- * Every body and pickup, read from the user's own copy of Workbench HD
- * (WB2Base.ast). The data belongs to Line 6: it stays in memory and is never
- * part of this project.
+ * The sound data of bodies and pickups. It comes from the user's own guitar, or
+ * from their copy of Workbench HD (WB2Base.ast). It belongs to Line 6, so it
+ * stays on their computer and is never part of this project.
  */
 import { PITCH_SHIFT_FLAGS, WORD } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
 import { isContainer, latin1, parseChunks, type Chunk } from "./iff";
-import type { GuitarPart } from "./guitar-preset";
+import type { GuitarPart, GuitarPreset } from "./guitar-preset";
 import { PITCH_FILTERS } from "./pitch-filters";
 
 const BODY_WORDS = 1092;
@@ -34,7 +34,26 @@ function readModels(file: Uint8Array): Map<number, number[]> {
   return models;
 }
 
-export class SoundLibrary {
+/** Bodies and pickups with their sound data: what new presets can be built from. */
+export interface Sounds {
+  readonly bodies: readonly GuitarPart[];
+  readonly pickups: readonly GuitarPart[];
+}
+
+/** Where both have a part, the one from `more` wins. */
+export function mergeSounds(sounds: Sounds | null, more: Sounds): Sounds {
+  const merge = (a: readonly GuitarPart[], b: readonly GuitarPart[]) => [...new Map([...a, ...b].map((part) => [part.id, part])).values()];
+  return { bodies: merge(sounds?.bodies ?? [], more.bodies), pickups: merge(sounds?.pickups ?? [], more.pickups) };
+}
+
+/** The sounds inside a guitar's own presets. The factory presets hold nearly all there are. */
+export function soundsOf(presets: readonly GuitarPreset[]): Sounds {
+  const usable = presets.filter((preset) => !preset.locked);
+  const known = (parts: readonly (GuitarPart | null)[]) => parts.filter((part) => part !== null);
+  return mergeSounds(null, { bodies: known(usable.map((p) => p.body)), pickups: known(usable.flatMap((p) => p.pickups)) });
+}
+
+export class SoundLibrary implements Sounds {
   readonly bodies: readonly GuitarPart[];
   readonly pickups: readonly GuitarPart[];
 

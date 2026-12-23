@@ -1,6 +1,6 @@
 /** The open file: its preset list, and the form for the selected one. */
 import type { EditorDocument } from "../editor/document";
-import type { SoundLibrary } from "../editor/sound-library";
+import { mergeSounds, type Sounds } from "../editor/sound-library";
 import type { EditablePreset } from "../editor/preset";
 import { ART_DEFINITIONS } from "./guitar-art";
 import { Labels } from "./labels";
@@ -37,7 +37,7 @@ export class EditorView {
   /** Which choices the pickers were last scrolled to. */
   private scrolledTo = "";
   private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
-  private library: SoundLibrary | null = null;
+  private library: Sounds | null = null;
   private readonly hooks: EditorHooks;
   private pointerDown = false;
   private renderWaiting = false;
@@ -69,10 +69,12 @@ export class EditorView {
     this.render();
   }
 
-  useLibrary(library: SoundLibrary): void {
-    this.library = library;
-    if (this.doc) this.doc.library = library;
+  /** Makes more bodies and pickups available, also in files opened later. Returns all of them. */
+  addSounds(sounds: Sounds): Sounds {
+    this.library = mergeSounds(this.library, sounds);
+    if (this.doc) this.doc.library = this.library;
     this.render();
+    return this.library;
   }
 
   render(): void {

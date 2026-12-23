@@ -228,7 +228,7 @@ function bodyRow(doc: EditorDocument, preset: EditablePreset, view: FormView, ac
   const hint = view.labelling
     ? "Type your own names for bodies and pickups. Empty a box to bring back the built-in name. They are kept on this computer."
     : [...doc.bodies, ...doc.pickups].some((part) => part.missing)
-      ? "Greyed-out bodies and pickups have no sound data yet. Click Open a file and choose WB2Base.ast from your own copy of Workbench HD. You only need to do that once."
+      ? "Greyed-out bodies and pickups aren't in any preset of your guitar. To add them, open a backup that uses them, from this or another guitar."
       : "";
   return [row, make("p", { className: "hint" }, labelling, " ", hint)];
 }
