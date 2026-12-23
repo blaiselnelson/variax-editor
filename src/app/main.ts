@@ -13,8 +13,10 @@ import { factoryPresets, isFirmwareFile } from "../editor/firmware-file";
 import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
-import { savedSounds, saveSounds } from "./saved-sounds";
-import { setUpThemeSwitch } from "./theme";
+import { LABELS_KEY } from "./labels";
+import { SavedTexts, savedSounds, saveSounds } from "./storage";
+import { THEME_KEY, setUpThemeSwitch } from "./theme";
+import { TUNINGS_KEY } from "./tunings";
 import { setUpUpdateNotice } from "./update-notice";
 
 const options = new URLSearchParams(location.search);
@@ -39,11 +41,15 @@ let guitar: Guitar | null = null;
 let cancelBackup: AbortController | null = null;
 let traffic: string[] = [];
 
+const texts = new SavedTexts((error) => {
+  note(`saving: ${String(error)}`);
+  setStatus("Labels, tunings and light mode can't be kept here. They last until you close this.", true);
+});
 const editor = new EditorView({
   report: showError,
   changed: () => setStatus(""),
   storeAction,
-});
+}, texts);
 
 function setStatus(text: string, isError = false): void {
   statusLine.textContent = text;
@@ -228,7 +234,10 @@ async function openFile(file: File): Promise<void> {
   }
 }
 
-async function restoreSounds(): Promise<void> {
+async function restore(showTheme: () => void): Promise<void> {
+  await texts.load([LABELS_KEY, TUNINGS_KEY, THEME_KEY]);
+  showTheme();
+  editor.render();
   const sounds = await savedSounds();
   if (sounds) editor.addSounds(sounds);
 }
@@ -286,8 +295,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 openDemo();
-void restoreSounds().catch((error) => note(`saved sounds: ${String(error)}`));
-setUpThemeSwitch(element("theme"));
+void restore(setUpThemeSwitch(element("theme"), texts)).catch((error) => note(`restoring: ${String(error)}`));
 setUpUpdateNotice(element("update"));
 element("simulated").hidden = !simulate;
 element("writes-on").hidden = !storingEnabled;

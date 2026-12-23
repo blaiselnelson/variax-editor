@@ -109,15 +109,15 @@ await clickMenu("demo");
 await until("or discarded", async () => !(await seen("#simulated")()) && !(await isTicked("demo")));
 
 await page.click("#theme");
-// About once in 100 runs, closing within milliseconds of the click loses the choice.
-await page.waitForTimeout(1000);
+await page.evaluate(() => localStorage.clear()); // some starts find it empty: see src/app/storage.ts
 await app.close();
 const again = await _electron.launch(
   program ? { executablePath: program, args: [profile, ...extra] } : { args: [import.meta.dirname, profile, ...extra] },
 );
 const next = await again.firstWindow();
 await next.waitForSelector("#theme");
-assert.equal(await next.evaluate(() => document.documentElement.dataset.theme), "light");
+await until("after a restart, light mode and labels are remembered", async () =>
+  (await next.evaluate(() => document.documentElement.dataset.theme)) === "light" && (await next.textContent("#body-10601")) === "My banjo");
 assert.equal(await next.isVisible("#writes-on"), false);
 await again.close();
-console.log("ok  after a restart, light mode is remembered and storing is off");
+console.log("ok  and storing is off again");
