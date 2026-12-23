@@ -114,7 +114,7 @@ jobs:
           path: dist
       - name: Release this version, unless that is already done
         env:
-          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          MAC_APP_UPDATE_KEY: ${{ secrets.MAC_APP_UPDATE_KEY }}
         run: |
           version=$(node -p 'require("./desktop/package.json").version')
           if gh release view "v$version" > /dev/null 2>&1; then

@@ -110,7 +110,7 @@ An update replaces `main.js`, `releases.js` and the page, not Electron,
 `ENGINE` in `desktop/signed.js`: installed apps then offer the new `.dmg`.
 
 Updates are signed with a private key that only the release job can use:
-`UPDATE_KEY` in the GitHub environment `mac-app-release`, which only accepts
+`MAC_APP_UPDATE_KEY` in the GitHub environment `mac-app-release`, which only accepts
 `trunk`. Its public half is `desktop/update-key.pem`. If the private key is lost
 or leaks, make a new pair; everyone then has to install the next `.dmg` by hand.
 
