@@ -24,7 +24,7 @@
         <a id="update-link" target="_blank"></a>
         <button id="update-close">Close</button>
       </p>
-      <p id="simulated" class="banner" hidden>Simulated guitar. None of this comes from a real instrument.</p>
+      <p id="simulated" class="banner" hidden>Connect guitar uses a simulated guitar. None of this comes from a real instrument.</p>
 
       <p id="writes-on" class="banner bad" hidden>
         Storing to the guitar is switched on. It has never been tried on a real guitar. Keep a backup file before using it.
@@ -41,6 +41,19 @@
       </div>
       <p id="status" role="status"></p>
       <progress id="progress" max="60" value="0" aria-label="Presets read" hidden></progress>
+
+      <details id="setup">
+        <summary>How to connect your guitar</summary>
+        <ol>
+          <li>Quit Workbench HD, Line 6 Central and Line 6 Monkey. Only one program can use the interface.</li>
+          <li>Connect the guitar to the Variax USB Interface, and the interface to your computer.</li>
+          <li>Plug a 1/4" cable into the guitar's output jack. The guitar stays off without it.</li>
+          <li>Click Connect guitar and choose the Variax interface.</li>
+          <li>Click Back up guitar. Its presets open here, and the bodies and pickups they use can go into other presets.</li>
+        </ol>
+        <p>Without a guitar you can open a backup, or a Workbench HD preset, bank or bundle. To practise connecting, <a href="?demo">try a simulated guitar</a>.</p>
+      </details>
+      <p id="demo" class="banner" hidden>These are demo presets for trying the editor. To edit your own, connect your guitar and back it up. You can copy presets from here into your backup.</p>
 
       <section id="guitar" hidden>
         <h2 id="guitar-name"></h2>
@@ -69,20 +82,6 @@
         </div>
       </div>
 
-      <section id="setup">
-        <h2>Connect a guitar</h2>
-        <ol>
-          <li>Quit Workbench HD, Line 6 Central and Line 6 Monkey. Only one program can use the interface.</li>
-          <li>Connect the guitar to the Variax USB Interface, and the interface to your computer.</li>
-          <li>Plug a 1/4" cable into the guitar's output jack. The guitar stays off without it.</li>
-          <li>Click Connect guitar and choose the Variax interface.</li>
-        </ol>
-        <h2>All bodies and pickups</h2>
-        <p>A backup only contains the sounds your guitar's presets use. Workbench HD's own <code>WB2Base.ast</code> file has all of them. It stays on this computer and is not sent anywhere.</p>
-        <p>On a Mac, find Workbench HD in Finder, right-click it, choose Show Package Contents and look in Contents, then Resources. Copy the file to your desktop, then click Open a file. You only need to do this once.</p>
-        <h2>No guitar at hand?</h2>
-        <p>Open a backup made here, or a Workbench HD preset, bank or bundle. Or <a href="?demo">try a simulated guitar</a>.</p>
-      </section>
     </main>
     <script type="module" src="/src/app/main.ts"></script>
   </body>

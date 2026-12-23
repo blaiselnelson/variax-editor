@@ -52,8 +52,6 @@ details { margin-top: 0.75rem; }
 summary { cursor: pointer; }
 .file-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; margin-top: 0.75rem; }
 .file-bar h2, .file-bar .actions { margin: 0; }
-#setup h2 + p { margin: 0.25rem 0 0; }
-#setup ol + h2 { margin-top: 1.25rem; }
 a { color: var(--accent); }
 .columns { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; align-items: start; }
 #preset-list { max-height: 75vh; overflow-y: auto; margin: -0.5rem; padding: 0.5rem; }

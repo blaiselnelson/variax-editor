@@ -53,17 +53,22 @@ page in Chrome instead.
 
 The page is dark. **Light mode**, at the top right, changes that and is remembered.
 
-To edit a file, build the page as below, open it and click **Open a file**.
-No guitar is needed.
+The editor opens with demo presets, so you can try everything without a guitar
+or a file. **Open a file** opens a backup, or a Workbench HD preset, bank or bundle.
 
-All bodies and pickups are listed, but a backup only has the sound data of those
-your presets use. The others are greyed out. To use them all, also open `WB2Base.ast` from your own copy of Workbench HD. On a Mac, right-click
-Workbench HD in Finder, choose **Show Package Contents** and look in
-`Contents/Resources`. You only need to do this once: the file is kept in the app or
-browser on your computer, and not sent anywhere. **Edit labels** below the bodies
-lets you give any body or pickup your own name.
-Don't share it: it belongs to Line 6. To move a Workbench HD preset into a
-backup, select it, click **Copy**, open the backup and click **Paste**.
+You don't need Workbench HD. The sounds of the bodies and pickups come from your
+own guitar: its presets contain them, and backing it up adds them to the editor.
+The factory presets should hold 23 of the 24 bodies and 32 of the 34 pickups.
+Any that none of your presets use are greyed out. The sounds are kept in the app
+or browser on your computer, and not sent anywhere.
+
+To move a preset from the demo or a Workbench HD file into a backup, select it,
+click **Copy**, open the backup and click **Paste**. **Edit labels** below the
+bodies lets you give any body or pickup your own name.
+
+If you do have Workbench HD, opening its `WB2Base.ast` file adds all its sounds.
+It is in the program's `Contents/Resources`. Don't share that file or your
+backups in public: the sounds in them belong to Line 6.
 
 To read a guitar you need the Mac app, or Chrome or Edge on a computer (Safari and Firefox
 can't reach USB devices), and the Line 6 Variax USB Interface. No Line 6 software or driver is

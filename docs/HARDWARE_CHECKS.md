@@ -12,6 +12,10 @@ the page in Chrome: that tells apart a fault in the app and one in the editor.
 2. **Back up guitar** reads all 60 presets with no checksum warnings.
 3. Names and banks match the guitar, and position 5 to 1 is in the right order.
    Turn the model knob and pickup switch to compare.
+   The message after the backup says how many bodies and pickups your presets
+   hold. With factory presets, 23 of 24 and 32 of 34 are expected. Write down
+   both numbers, and which ones are greyed out. If a `WB2Base.ast` was ever opened
+   on this computer, nothing is greyed out, but the numbers are still right.
 4. For a preset with a known alternate tuning, the notes are on the right
    strings.
 5. Volume, pickup levels and blend look the same as in Workbench HD, if you
@@ -32,7 +36,9 @@ save a bundle from Workbench HD.
    store it to put the original back.
 10. Repeat with a volume change, a tuning, a 12-string and a swapped body, and
     listen to each one.
-11. Repeat with a body from `WB2Base.ast`, then with a converted Workbench HD
+11. Copy a preset from the demo into your backup, store it and listen. It gets its
+    sounds from your guitar's own presets.
+12. If you have Workbench HD: repeat with a body from `WB2Base.ast`, then with a converted Workbench HD
     preset, and compare that with the same preset sent by Workbench HD.
 
 ## Without a guitar

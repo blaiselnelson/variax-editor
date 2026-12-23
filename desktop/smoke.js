@@ -46,6 +46,10 @@ console.log(await app.evaluate(() => `${process.platform} ${process.arch}, Elect
 
 await until("the page loads, with storing off", async () => (await seen("#write-state")()) && !(await seen("#writes-on")()));
 assert.ok(await page.evaluate(() => isSecureContext && "usb" in navigator), "WebUSB is available");
+await until("the editor is open from the start, with demo presets", async () =>
+  (await seen("#demo")()) && (await seen("#picture, .stage")()) && (await page.locator("#preset-list button").count()) === 60);
+await until("every body and pickup can be tried", async () =>
+  (await page.locator("#bodies .tile:enabled").count()) === 24 && (await page.locator("#pickup-parts .tile:enabled").count()) === 34);
 await page.click("#connect");
 await until("connecting without an interface says so", status("No interface chosen"));
 
@@ -58,8 +62,9 @@ const chosen = await app.evaluate(({ session }) => {
 assert.deepEqual(chosen.map((id) => id ?? null), ["variax", null]);
 console.log("ok  only the Variax interface is ever chosen");
 
+await page.click("#setup summary");
 await page.getByText("try a simulated guitar").click();
-await until("the link on the first screen starts the simulated guitar", async () => (await seen("#simulated")()) && (await isTicked("demo")));
+await until("the link in the help starts the simulated guitar", async () => (await seen("#simulated")()) && (await isTicked("demo")));
 await clickMenu("demo");
 await until("and the menu ends it", async () => !(await seen("#simulated")()) && !(await isTicked("demo")));
 
@@ -85,7 +90,6 @@ await page.click("#save");
 await until("saving again keeps the first file", async () => files().length === 2);
 await until("the store button is there", seen("#action-store-on-guitar-untested-"));
 
-await until("every body is listed", async () => (await page.locator("#bodies .tile").count()) === 24);
 await page.click("#labelling");
 await page.fill("#body-10601-label", "My banjo");
 await page.press("#body-10601-label", "Enter");

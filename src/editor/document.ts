@@ -5,9 +5,9 @@ import { bankNames, slotPosition } from "../protocol/models";
 import { summarizePreset } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
 import { GuitarPreset } from "./guitar-preset";
-import { toGuitarPreset } from "./convert";
+import { rebuild, toGuitarPreset } from "./convert";
 import type { EditablePreset, Part } from "./preset";
-import type { SoundLibrary } from "./sound-library";
+import { mergeSounds, soundsOf, type Sounds } from "./sound-library";
 import { WorkbenchFile, WorkbenchPreset } from "./workbench-preset";
 
 export interface SavedFile {
@@ -19,13 +19,13 @@ export interface SavedFile {
 interface Format {
   readonly title: string;
   readonly modelType: number | null;
-  bodies(presets: readonly EditablePreset[], library: SoundLibrary | null): Part[];
-  pickups(presets: readonly EditablePreset[], library: SoundLibrary | null): Part[];
+  readonly bodies: readonly Part[];
+  readonly pickups: readonly Part[];
   save(presets: readonly EditablePreset[]): SavedFile;
 }
 
-function distinct(parts: readonly (Part | null)[]): Part[] {
-  const byId = new Map(parts.filter((p) => p !== null).map((p) => [p.id, p]));
+function distinct(parts: readonly Part[]): Part[] {
+  const byId = new Map(parts.map((p) => [p.id, p]));
   return [...byId.values()].sort((a, b) => Number(!!a.missing) - Number(!!b.missing) || a.name.localeCompare(b.name));
 }
 
@@ -39,8 +39,10 @@ export class EditorDocument {
   readonly modelType: number | null;
   /** Set for backups, which hold presets the guitar can store. */
   readonly backup: Backup | null;
-  /** Every body and pickup, once the user has opened their own Workbench HD sound file. */
-  library: SoundLibrary | null = null;
+  /** Sounds from elsewhere, such as an earlier backup. */
+  library: Sounds | null = null;
+  /** The sounds this file brought along. Empty for Workbench HD files. */
+  readonly ownSounds: Sounds;
   private readonly format: Format;
   private readonly original: readonly EditablePreset[];
   private history: (readonly EditablePreset[])[];
@@ -54,23 +56,19 @@ export class EditorDocument {
     this.original = presets;
     this.history = [presets];
     this.backup = backup;
+    // Of the presets as opened: replacing the last one that uses a part must not lose it.
+    this.ownSounds = soundsOf(presets.filter((p) => p instanceof GuitarPreset));
   }
 
-  static fromBackup(backup: Backup): EditorDocument {
+  static fromBackup(backup: Backup, title?: string): EditorDocument {
     const presets = backup.presets.map((p) => GuitarPreset.fromBytes(fromHex(p.data)));
-    const usable = (all: readonly EditablePreset[]) => all.filter((p) => !p.locked);
     return new EditorDocument(
       {
-        title: `${backup.simulated ? "Simulated backup" : "Backup"} from ${new Date(backup.createdAt).toLocaleString()}`,
+        title: title ?? `${backup.simulated ? "Simulated backup" : "Backup"} from ${new Date(backup.createdAt).toLocaleString()}`,
         modelType: backup.guitar.modelType,
-        // The guitar's format contains its sounds, so parts can only come from
-        // presets in this backup or from a library. Offer the originals too, or
-        // replacing the last preset that uses a part would lose it. Where both
-        // have a part, the later one wins: the guitar's own.
-        bodies: (all, library) =>
-          distinct([...named(BODIES), ...(library?.bodies ?? []), ...[...usable(presets), ...usable(all)].map((p) => p.body)]),
-        pickups: (all, library) =>
-          distinct([...named(PICKUPS), ...(library?.pickups ?? []), ...[...usable(presets), ...usable(all)].flatMap((p) => p.pickups)]),
+        // The guitar's format contains its sounds, so without sound data a part can't be used.
+        bodies: named(BODIES),
+        pickups: named(PICKUPS),
         save(all) {
           const edited: Backup = {
             ...backup,
@@ -90,8 +88,7 @@ export class EditorDocument {
 
   static fromWorkbenchFile(filename: string, data: Uint8Array): EditorDocument {
     const file = new WorkbenchFile(data);
-    const parts = (catalog: typeof BODIES) => () =>
-      distinct(catalog.map(({ workbenchId, name }) => ({ id: workbenchId, name })));
+    const parts = (catalog: readonly PartName[]) => catalog.map(({ workbenchId, name }) => ({ id: workbenchId, name }));
     return new EditorDocument(
       {
         title: filename,
@@ -111,11 +108,15 @@ export class EditorDocument {
   get presets(): readonly EditablePreset[] {
     return this.history[this.position]!;
   }
+  /** What a preset here can be built from. The guitar's own sounds win. */
+  private get sounds(): Sounds {
+    return mergeSounds(this.library, this.ownSounds);
+  }
   get bodies(): Part[] {
-    return this.format.bodies(this.presets, this.library);
+    return distinct([...this.format.bodies, ...(this.backup ? this.sounds.bodies : [])]);
   }
   get pickups(): Part[] {
-    return this.format.pickups(this.presets, this.library);
+    return distinct([...this.format.pickups, ...(this.backup ? this.sounds.pickups : [])]);
   }
   get unsaved(): boolean {
     return this.position !== this.savedPosition;
@@ -151,14 +152,10 @@ export class EditorDocument {
       if (preset instanceof WorkbenchPreset) return preset;
       throw new Error("A guitar preset can't be turned into a Workbench HD preset.");
     }
-    if (from.backup?.simulated && !this.backup.simulated) {
-      throw new Error("Presets from the simulated guitar can't go into a real backup.");
-    }
-    if (!(preset instanceof WorkbenchPreset)) return preset;
-    if (!this.library) {
-      throw new Error("To use a Workbench HD preset here, first open WB2Base.ast from your own copy of Workbench HD.");
-    }
-    return toGuitarPreset(preset, this.library);
+    if (preset instanceof WorkbenchPreset) return toGuitarPreset(preset, this.sounds);
+    // Made-up sound data must never reach a real guitar, so give the preset real sounds.
+    if (from.backup?.simulated && !this.backup.simulated) return rebuild(preset, this.sounds);
+    return preset;
   }
 
   revert(index: number): void {

@@ -1,7 +1,8 @@
 # Plan
 
 Goal: everything Workbench HD does for a Variax HD guitar, in open source that
-keeps working after Line 6 stops supporting it.
+keeps working after Line 6 stops supporting it. A new owner who never had
+Workbench HD must be able to do all of it.
 
 ## Shape
 
@@ -16,7 +17,7 @@ keeps working after Line 6 stops supporting it.
   It is signed without an Apple account, so macOS warns the first time.
   `desktop/electron-builder.yml` says what to change once there is one.
   When it opens it looks for a newer version in this repository's releases, which
-  only works while the repository is public. It never installs anything itself.
+  only works while the repository is public. It installs signed updates itself.
 - **Nothing from Line 6 is included.** No artwork, firmware or factory sounds.
   The guitars are original drawings, in `src/app/guitar-art.ts`.
 - **The layout follows Workbench HD:** presets on the left, the guitar with its
@@ -30,11 +31,29 @@ keeps working after Line 6 stops supporting it.
 | 2. Live control | Switch models, change tuning, volume and tone; nothing saved | Changes are heard, and disappear on reselecting the model |
 | 3. Store (built, switched off, not tried on a guitar) | Write a preset to a slot | One preset in a Custom slot is stored, read back identical, and put back |
 | 4. Preset editing (built) | Name, volume, tone, pickups and their position, wiring and control parts, string levels, tunings, pitch shift | Edits match what Workbench HD writes for the same change |
-| 5. Body and pickup swaps (built, import tested with the real sound file) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
+| 5. Body and pickup swaps (built, not tried on a guitar) | Build new guitars from the modelled parts | A guitar with factory presets supplies the parts by itself, and a swapped body sounds right |
 | 6. Workbench HD files (built, the 60 factory presets open and save back unchanged) | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
 
-Every body and pickup comes from the user's own `WB2Base.ast`. They open it
-once, and it is kept in their browser or app. Never add that file, or anything from it, to this project.
+## Where the sounds come from
+
+A preset on the guitar contains the sound data of its body and pickups, and the
+guitar has no list of them apart from its presets. So the app collects them from
+every backup the user opens, and keeps them in their browser or app.
+
+- **Known:** Workbench HD's 60 factory presets use 23 of the 24 bodies and 32 of
+  the 34 pickups. The 50 outside the Custom banks use the same ones. Missing are
+  Neutral Body, 89 Neck and 89 Bridge.
+- **Not known until a guitar is read:** whether a real guitar's presets are those
+  same 60, and whether its sound data equals that in `WB2Base.ast`. The models
+  other than the JTV-59 and JTV-69 may have other presets.
+- **A guitar whose presets were replaced** brings fewer sounds. The user can open an
+  older backup of theirs. Restoring the factory presets without Workbench HD isn't solved.
+- **Making our own bodies** needs the meaning of the body's words, which are mostly
+  filters nobody has decoded. That is a research project, but would be the only
+  way to include sounds in the app itself.
+
+`WB2Base.ast` from Workbench HD is an optional shortcut. The sounds belong to
+Line 6: never add them, from any source, to this project.
 
 Workbench HD also has these, and this app doesn't yet:
 

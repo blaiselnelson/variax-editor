@@ -119,7 +119,7 @@ function writeSettings(words: number[], before: Settings, after: Settings): void
   }
 }
 
-/** A part with the words that define it, from one of the user's own presets or a sound library. */
+/** A part with the words that define it, from one of the user's own presets or Workbench HD. */
 export interface GuitarPart extends Part {
   readonly words: readonly number[];
   /** For pickups: where in those words it sits. */
@@ -132,8 +132,8 @@ function findPart(catalog: readonly PartName[], code: number): PartName | undefi
 
 export class GuitarPreset implements EditablePreset {
   readonly settings: Settings;
-  readonly body: Part | null;
-  readonly pickups: readonly (Part | null)[];
+  readonly body: GuitarPart | null;
+  readonly pickups: readonly (GuitarPart | null)[];
   readonly locked: string | null;
   private readonly words: readonly number[];
 
