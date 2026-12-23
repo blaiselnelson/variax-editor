@@ -9,7 +9,12 @@ keeps working after Line 6 stops supporting it.
   directly, so there is no driver or installer. The build is a single HTML
   file that also works offline from a disk.
 - **Risk:** it depends on Chromium's WebUSB. The code that touches it is one
-  small file (`src/device/webusb.ts`), so a desktop wrapper could replace it.
+  small file (`src/device/webusb.ts`).
+- **The Mac app is the same page in Electron,** in `desktop/`. Electron brings
+  Chrome's USB support along; the web view in macOS has none. The app only adds
+  a window, a menu for the options in the address, and saving to Downloads.
+  It is signed without an Apple account, so macOS warns the first time.
+  `desktop/electron-builder.yml` says what to change once there is one.
 - **Nothing from Line 6 is included.** No artwork, firmware or factory sounds.
   The guitars are original drawings, in `src/app/guitar-art.ts`.
 - **The layout follows Workbench HD:** presets on the left, the guitar with its
@@ -58,7 +63,7 @@ A mistake could damage presets, so:
    now, and never add firmware commands to it.
 5. Keep storing switched off until the checks in
    [HARDWARE_CHECKS.md](HARDWARE_CHECKS.md) pass. `?untested-storing` in the
-   address turns it on for that test.
+   address, or the Guitar menu of the Mac app, turns it on for that test.
 
 ## Open questions
 

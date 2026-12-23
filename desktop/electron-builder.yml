@@ -1,0 +1,29 @@
+appId: io.github.blaiselnelson.variax-editor
+productName: Variax Editor
+directories:
+  output: release
+files:
+  - main.js
+  - from: ../dist
+    to: page
+    filter: index.html
+extraResources:
+  - from: ../LICENSE
+    to: LICENSE.txt
+  - from: ../THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+  - from: node_modules/electron/dist/LICENSES.chromium.html
+    to: LICENSES.chromium.html
+mac:
+  category: public.app-category.music
+  target: dmg
+  # Signed without an Apple account, so macOS warns the first time. For a
+  # properly signed app: remove `identity`, `hardenedRuntime` and `notarize`, and
+  # give the build CSC_LINK, CSC_KEY_PASSWORD, APPLE_API_KEY, APPLE_API_KEY_ID
+  # and APPLE_API_ISSUER as repository secrets.
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+dmg:
+  title: Variax Editor
+  artifactName: Variax-Editor-${version}.dmg

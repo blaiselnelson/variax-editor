@@ -1,0 +1,163 @@
+/**
+ * Variax Editor as a Mac app: one window that shows the same page as
+ * dist/index.html. Electron carries the USB support of Chrome, which the web
+ * view built into macOS lacks.
+ */
+import { existsSync } from "node:fs";
+import { basename, extname, join } from "node:path";
+import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+
+const PAGE = app.isPackaged
+  ? join(import.meta.dirname, "page", "index.html")
+  : join(import.meta.dirname, "..", "dist", "index.html");
+const PROJECT = "https://github.com/blaiselnelson/variax-editor";
+/** The Line 6 Variax USB Interface, as in src/device/webusb.ts. */
+const isVariaxInterface = (device) => device.vendorId === 0x0e41 && device.productId === 0x534d;
+
+/** Options the page takes from its address. An app has no address bar, so the Guitar menu sets them. */
+const options = { "untested-storing": false, demo: false };
+/** @type {BrowserWindow | null} */
+let window = null;
+
+/** The options that the page on show was really loaded with. */
+function readOptions() {
+  const shown = new URL(window?.webContents.getURL() || "about:blank").searchParams;
+  for (const name of Object.keys(options)) options[name] = shown.has(name);
+  Menu.setApplicationMenu(buildMenu());
+}
+
+function loadPage(wanted) {
+  const search = Object.keys(wanted).filter((name) => wanted[name]).join("&");
+  // Fails when the user chooses to keep their unsaved changes. The page then stays as it was.
+  return window.loadFile(PAGE, { search }).catch(() => {}).finally(readOptions);
+}
+
+async function setOption(name, on) {
+  if (!window) return;
+  if (name === "untested-storing" && on) {
+    const { response } = await dialog.showMessageBox(window, {
+      type: "warning",
+      message: "Allow storing presets on the guitar?",
+      detail:
+        "This has never been tried on a real guitar, and it replaces presets. " +
+        "First make a backup, and keep a copy of it somewhere safe.\n\n" +
+        "The page reloads, so connect again afterwards. This switches itself off when you quit.",
+      buttons: ["Cancel", "Allow storing"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1) return readOptions(); // unticks the menu item
+  }
+  await loadPage({ ...options, [name]: on });
+}
+
+function buildMenu() {
+  const toggle = (label, name) => ({
+    id: name,
+    label,
+    type: "checkbox",
+    checked: options[name],
+    click: (item) => void setOption(name, item.checked),
+  });
+  return Menu.buildFromTemplate([
+    { role: "appMenu" },
+    { label: "File", submenu: [{ role: "close" }] },
+    { role: "editMenu" },
+    {
+      label: "Guitar",
+      submenu: [toggle("Allow Storing on Guitar (Untested)…", "untested-storing"), toggle("Use a Simulated Guitar", "demo")],
+    },
+    {
+      label: "View",
+      submenu: [
+        { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" },
+        { type: "separator" }, { role: "togglefullscreen" }, { role: "toggleDevTools" },
+      ],
+    },
+    { role: "windowMenu" },
+    { role: "help", submenu: [{ label: "Variax Editor on GitHub", click: () => void shell.openExternal(PROJECT) }] },
+  ]);
+}
+
+/** Like a browser: straight to Downloads, never over an existing file. */
+function downloadPath(filename) {
+  const name = basename(filename);
+  const extension = extname(name);
+  const folder = app.getPath("downloads");
+  let path = join(folder, name);
+  for (let i = 1; existsSync(path); i++) path = join(folder, `${name.slice(0, name.length - extension.length)} (${i})${extension}`);
+  return path;
+}
+
+function setUpSession() {
+  const { defaultSession } = session;
+  // The page needs the USB interface and nothing else.
+  defaultSession.setPermissionCheckHandler((_contents, permission) => permission === "usb");
+  defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+  defaultSession.on("select-usb-device", (event, { deviceList }, choose) => {
+    event.preventDefault();
+    choose(deviceList.find(isVariaxInterface)?.deviceId); // nothing found: the page says to check the cable
+  });
+  defaultSession.on("will-download", (_event, item) => {
+    item.setSavePath(downloadPath(item.getFilename()));
+    item.once("done", (_done, state) => {
+      if (state === "completed") return;
+      // The page can't tell, and a backup that wasn't saved must not go unnoticed.
+      dialog.showErrorBox(
+        `${item.getFilename()} was NOT saved`,
+        "Check that there is space on the disk, and that Variax Editor may use your Downloads folder: " +
+          "System Settings, Privacy & Security, Files & Folders. Then save again.",
+      );
+    });
+  });
+}
+
+function openWindow() {
+  window = new BrowserWindow({
+    width: 1320,
+    height: 1000,
+    minWidth: 480,
+    minHeight: 480,
+    backgroundColor: "#191a1c",
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false, // its dictionaries would be fetched from Google
+      backgroundThrottling: false, // a backup goes on while the window is hidden
+    },
+  });
+  const { webContents } = window;
+  webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // Also stops a file dropped on the window from replacing the page.
+  webContents.on("will-navigate", (event) => event.preventDefault());
+  // Chrome asks this by itself. Electron would refuse to close without a word.
+  webContents.on("will-prevent-unload", (event) => {
+    const response = dialog.showMessageBoxSync(window, {
+      type: "warning",
+      message: "Discard your unsaved changes?",
+      detail: "To keep them, cancel and click Save a copy.",
+      buttons: ["Cancel", "Discard changes"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response === 1) event.preventDefault(); // which means: do leave
+  });
+  window.on("closed", () => (window = null));
+  void loadPage(options);
+}
+
+// Two copies would compete for the USB interface.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.on("window-all-closed", () => app.quit());
+  void app.whenReady().then(() => {
+    setUpSession();
+    openWindow();
+  });
+}
