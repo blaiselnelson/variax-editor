@@ -1,7 +1,7 @@
 name: Mac app
 on:
   push:
-    branches: [main]
+    branches: [trunk]
   pull_request:
     paths: [desktop/**, src/**, index.html, package-lock.json, .github/workflows/mac-app.yml]
   workflow_dispatch:
@@ -76,10 +76,10 @@ jobs:
           if-no-files-found: ignore
 
   # A new version number in desktop/package.json becomes a public release, once
-  # it is on main and has been tried. The app looks there for updates.
+  # it is on trunk and has been tried. The app looks there for updates.
   release:
     needs: try
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/trunk'
     runs-on: ubuntu-latest
     concurrency: release
     permissions:
