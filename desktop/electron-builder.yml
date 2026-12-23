@@ -3,12 +3,15 @@ productName: Variax Editor
 directories:
   output: release
 files:
+  - boot.js
+  - signed.js
   - main.js
-  - updates.js
+  - releases.js
   - from: ../dist
     to: page
     filter: index.html
 extraResources:
+  - update-key.pem
   - from: ../LICENSE
     to: LICENSE.txt
   - from: ../THIRD_PARTY_NOTICES.md

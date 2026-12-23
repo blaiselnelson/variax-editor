@@ -34,6 +34,11 @@ jobs:
           path: desktop/release/*.dmg
           archive: false
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: dist/index.html
+          if-no-files-found: error
 
   # Installs the .dmg as a user would, on both kinds of Mac.
   try:
@@ -54,7 +59,12 @@ jobs:
         working-directory: desktop
       - uses: actions/download-artifact@v8
         with:
+          pattern: "*.dmg"
           path: dmg
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+          path: dist
       - name: Install
         run: |
           hdiutil attach "$(find dmg -name '*.dmg' -type f)" -nobrowse -mountpoint /tmp/variax
@@ -67,6 +77,11 @@ jobs:
           plutil -p "/Applications/Variax Editor.app/Contents/Info.plist" | grep -E 'MinimumSystem|ShortVersion'
       - name: Start it and try it
         run: node smoke.js "/Applications/Variax Editor.app/Contents/MacOS/Variax Editor" "$RUNNER_TEMP/app.png"
+        working-directory: desktop
+      - name: Update it, and offer it updates that must be refused
+        run: |
+          cp -R "/Applications/Variax Editor.app" "$RUNNER_TEMP/"
+          node update-test.js "$RUNNER_TEMP/Variax Editor.app"
         working-directory: desktop
       - uses: actions/upload-artifact@v7
         if: always()
@@ -81,6 +96,7 @@ jobs:
     needs: try
     if: github.event_name == 'push' && github.ref == 'refs/heads/trunk'
     runs-on: ubuntu-latest
+    environment: mac-app-release # holds the private key, for trunk only
     concurrency: release
     permissions:
       contents: write
@@ -92,12 +108,20 @@ jobs:
         with:
           pattern: "*.dmg"
           path: dmg
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+          path: dist
       - name: Release this version, unless that is already done
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
           version=$(node -p 'require("./desktop/package.json").version')
           if gh release view "v$version" > /dev/null 2>&1; then
             echo "Version $version is already released."
             exit 0
           fi
+          node desktop/make-update.js
           gh release create "v$version" "$(find dmg -name "Variax-Editor-$version.dmg" -type f)" \
+            "desktop/release/Variax-Editor-$version.update" \
             --target "$GITHUB_SHA" --title "Variax Editor $version" --notes-file desktop/release-notes.md

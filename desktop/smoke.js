@@ -92,38 +92,6 @@ await answerDialogs(1);
 await clickMenu("demo");
 await until("or discarded", async () => !(await seen("#simulated")()) && !(await isTicked("demo")));
 
-/** Replaces GitHub's answer. Nothing is really opened in a browser. */
-const answerUpdateCheck = (answer) =>
-  app.evaluate(({ net, shell }, reply) => {
-    globalThis.opened = [];
-    shell.openExternal = async (url) => void globalThis.opened.push(url);
-    net.fetch = async () => {
-      if (!reply) throw new Error("offline");
-      return new Response(JSON.stringify(reply.body), { status: reply.status });
-    };
-  }, answer);
-const release = (version) => {
-  const url = `https://github.com/blaiselnelson/variax-editor/releases/download/v${version}/Variax-Editor-${version}.dmg`;
-  return { status: 200, body: { tag_name: `v${version}`, assets: [{ browser_download_url: url }] } };
-};
-for (const [what, answer] of [["offline", null], ["nothing released", { status: 404, body: {} }], ["an older release", release("0.0.9")]]) {
-  await answerUpdateCheck(answer);
-  await answerDialogs(0);
-  await clickMenu("check-for-update");
-  await until(`update check, ${what}: says so when asked, without a notice`, async () => (await asked()) === 1 && !(await seen("#update")()));
-}
-await answerUpdateCheck(release("99.0.0"));
-await clickMenu("check-for-update");
-await until("a newer version shows a notice", async () => (await page.textContent("#update")).includes("99.0.0") && (await seen("#update")()));
-await page.click("#update-download");
-await until("its button opens the .dmg in the browser", async () =>
-  (await app.evaluate(() => globalThis.opened)).join() === release("99.0.0").body.assets[0].browser_download_url);
-await page.evaluate(() => window.open("https://example.com/"));
-assert.equal(await app.evaluate(() => globalThis.opened.length), 1, "no other address opens");
-if (screenshot) writeFileSync(screenshot.replace(".png", "-update.png"), await page.screenshot());
-await page.click("#update-later");
-await until("the notice can be put away", async () => !(await seen("#update")()));
-
 await page.click("#theme");
 await app.close();
 const again = await _electron.launch(
