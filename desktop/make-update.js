@@ -20,9 +20,23 @@ const update = {
     "page/index.html": text("..", "dist", "index.html"),
   },
 };
-if (!process.env.MAC_APP_UPDATE_KEY) throw new Error("MAC_APP_UPDATE_KEY is empty: the private key is missing.");
-const file = signUpdate(update, process.env.MAC_APP_UPDATE_KEY);
-openUpdate(file, text("update-key.pem"));
+function stop(reason) {
+  console.error(`::error::Nothing was released. ${reason}`);
+  process.exit(1);
+}
+const key = process.env.MAC_APP_UPDATE_KEY;
+if (!key) stop("The secret MAC_APP_UPDATE_KEY is missing from the environment mac-app-release.");
+let file;
+try {
+  file = signUpdate(update, key);
+} catch {
+  stop("The secret MAC_APP_UPDATE_KEY isn't a complete private key.");
+}
+try {
+  openUpdate(file, text("update-key.pem"));
+} catch {
+  stop("The secret MAC_APP_UPDATE_KEY doesn't belong to desktop/update-key.pem, so installed apps would refuse the update.");
+}
 mkdirSync(here("release"), { recursive: true });
 writeFileSync(here("release", `Variax-Editor-${version}.update`), file);
 console.log(`Signed version ${version}, ${file.length} bytes`);

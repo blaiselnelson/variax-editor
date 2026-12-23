@@ -75,6 +75,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "/Applications/Variax Editor.app"
           lipo "/Applications/Variax Editor.app/Contents/MacOS/Variax Editor" -verify_arch arm64 x86_64
           plutil -p "/Applications/Variax Editor.app/Contents/Info.plist" | grep -E 'MinimumSystem|ShortVersion'
+      - name: Check that it holds the key for updates
+        run: cmp desktop/update-key.pem "/Applications/Variax Editor.app/Contents/Resources/update-key.pem"
       - name: Start it and try it
         run: node smoke.js "/Applications/Variax Editor.app/Contents/MacOS/Variax Editor" "$RUNNER_TEMP/app.png"
         working-directory: desktop
