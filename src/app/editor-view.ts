@@ -5,6 +5,7 @@ import type { EditablePreset } from "../editor/preset";
 import { ART_DEFINITIONS } from "./guitar-art";
 import { Labels } from "./labels";
 import { presetForm, type FormView } from "./preset-form";
+import type { Texts } from "./storage";
 import { SavedTunings } from "./tunings";
 
 export interface EditorHooks {
@@ -32,8 +33,8 @@ export class EditorView {
   private doc: EditorDocument | null = null;
   private selected = 0;
   private view: FormView = { tab: "pickups", pickup: 2, bankLink: false, linked: [], labelling: false };
-  private readonly labels = new Labels();
-  private readonly tunings = new SavedTunings();
+  private readonly labels: Labels;
+  private readonly tunings: SavedTunings;
   /** Which choices the pickers were last scrolled to. */
   private scrolledTo = "";
   private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
@@ -42,8 +43,10 @@ export class EditorView {
   private pointerDown = false;
   private renderWaiting = false;
 
-  constructor(hooks: EditorHooks) {
+  constructor(hooks: EditorHooks, texts: Texts) {
     this.hooks = hooks;
+    this.labels = new Labels(texts);
+    this.tunings = new SavedTunings(texts);
     document.body.insertAdjacentHTML("afterbegin", ART_DEFINITIONS);
     addEventListener("pointerdown", () => (this.pointerDown = true), true);
     for (const type of ["pointerup", "pointercancel"]) {

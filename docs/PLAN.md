@@ -44,13 +44,30 @@ every backup the user opens, and keeps them in their browser or app.
   the 34 pickups. The 50 outside the Custom banks use the same ones. Missing are
   Neutral Body, 89 Neck and 89 Bridge.
 - **Not known until a guitar is read:** whether a real guitar's presets are those
-  same 60, and whether its sound data equals that in `WB2Base.ast`. The models
-  other than the JTV-59 and JTV-69 may have other presets.
-- **A guitar whose presets were replaced** brings fewer sounds. The user can open an
-  older backup of theirs. Restoring the factory presets without Workbench HD isn't solved.
-- **Making our own bodies** needs the meaning of the body's words, which are mostly
-  filters nobody has decoded. That is a research project, but would be the only
-  way to include sounds in the app itself.
+  same 60. VariaxWorkbench found small differences between the sound data in
+  firmware 2.23 and that in `WB2Base.ast`, so a guitar's own may differ too.
+
+### A used guitar whose presets were all replaced
+
+This must work too: someone buys a guitar on which every preset is a Spank.
+
+From that guitar alone the other sounds can't be recovered. According to
+VariaxWorkbench's analysis of firmware 2.23, a preset is stored over the factory
+one, in the same place, and there is no second copy. Not checked on a guitar.
+Line 6's own way back is to reinstall the firmware with Line 6 Monkey. The
+ways this project can offer, best available first:
+
+1. **A backup from another owner** (built). Opening it adds its sounds.
+2. **Line 6's firmware file** (built, tried with the real 2.23 file). It holds the 60
+   factory presets uncompressed. The app only reads the file. This helps as
+   long as people can get it; the project can't host it.
+3. **Permission from Line 6** to include the sounds. Not asked yet.
+4. **Our own bodies and pickups.** The only way that needs nothing from Line 6. It
+   takes the meaning of a body's words, which are mostly filters nobody has
+   published. Not started, and it may not work out.
+
+Putting all 60 factory presets back also needs storing outside the Custom banks,
+which stays blocked until storing has been tested.
 
 `WB2Base.ast` from Workbench HD is an optional shortcut. The sounds belong to
 Line 6: never add them, from any source, to this project.

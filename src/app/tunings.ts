@@ -1,4 +1,5 @@
 /** Tunings to choose from: a built-in list, and the user's own, kept in this browser. */
+import type { Texts } from "./storage";
 import { LIMITS, STRING_NAMES, sameValues } from "../editor/settings";
 
 export interface Tuning {
@@ -21,7 +22,7 @@ export const BUILT_IN_TUNINGS: readonly Tuning[] = [
   { name: "Open A", semitones: [0, 0, 2, 2, 2, 0] },
 ];
 
-const KEY = "variax-editor-tunings";
+export const TUNINGS_KEY = "variax-editor-tunings";
 
 function isTuning(value: unknown): value is Tuning {
   const { name, semitones } = (value ?? {}) as Partial<Tuning>;
@@ -32,16 +33,15 @@ function isTuning(value: unknown): value is Tuning {
 }
 
 export class SavedTunings {
-  private readonly storage: () => Storage;
+  private readonly texts: Texts;
 
-  /** The browser may refuse access to its storage, so ask for it only when it is needed. */
-  constructor(storage: () => Storage = () => localStorage) {
-    this.storage = storage;
+  constructor(texts: Texts) {
+    this.texts = texts;
   }
 
   get all(): readonly Tuning[] {
     try {
-      const saved: unknown = JSON.parse(this.storage().getItem(KEY) ?? "[]");
+      const saved: unknown = JSON.parse(this.texts.get(TUNINGS_KEY) ?? "[]");
       return Array.isArray(saved) ? saved.filter(isTuning) : [];
     } catch {
       return [];
@@ -62,11 +62,7 @@ export class SavedTunings {
   }
 
   private write(tunings: readonly Tuning[]): void {
-    try {
-      this.storage().setItem(KEY, JSON.stringify(tunings));
-    } catch {
-      throw new Error("This browser doesn't let the page save tunings.");
-    }
+    this.texts.set(TUNINGS_KEY, JSON.stringify(tunings));
   }
 }
 

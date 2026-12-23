@@ -53,6 +53,9 @@ Done, with the files from a real copy:
 - All 60 turn into guitar presets with a good checksum and the same settings,
   give or take 1% of rounding in the pitch shift mix of two of them.
 - The first pickup is always a bridge pickup and the third a neck pickup.
+- Line 6's firmware file 2.23 for the James Tyler Variax opens and shows 60 presets with
+  good checksums, with the same bodies and pickups as `FactoryPresets.bun`. They bring
+  23 bodies and 32 pickups.
 
 Still to do:
 

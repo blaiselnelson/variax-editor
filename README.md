@@ -66,6 +66,11 @@ To move a preset from the demo or a Workbench HD file into a backup, select it,
 click **Copy**, open the backup and click **Paste**. **Edit labels** below the
 bodies lets you give any body or pickup your own name.
 
+If all presets of a used guitar were replaced, most sounds are gone from it. To
+get them back, open a backup from another owner, or Line 6's firmware file for the
+James Tyler Variax (`.vxf`). The app only reads the 60 factory presets from that
+file. It never sends firmware to a guitar.
+
 If you do have Workbench HD, opening its `WB2Base.ast` file adds all its sounds.
 It is in the program's `Contents/Resources`. Don't share that file or your
 backups in public: the sounds in them belong to Line 6.

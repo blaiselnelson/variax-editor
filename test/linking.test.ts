@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { Labels } from "../src/app/labels";
+import type { Texts } from "../src/app/storage";
 import { SavedTunings, findTuning, BUILT_IN_TUNINGS } from "../src/app/tunings";
 import { PICKUPS, usualParts } from "../src/editor/catalog";
 import { EditorDocument } from "../src/editor/document";
@@ -36,35 +38,42 @@ describe("a linked bank", () => {
   });
 });
 
-describe("the user's own tunings", () => {
-  const memory = (initial?: string) => {
-    let text = initial ?? null;
-    return { getItem: () => text, setItem: (_: string, value: string) => (text = value) } as unknown as Storage;
+describe("the user's own tunings and labels", () => {
+  const memory = (initial: string | null = null): Texts => {
+    let text = initial;
+    return { get: () => text, set: (_, value) => void (text = value) };
   };
   const sad = [-5, 0, 0, 3, 0, 0];
 
   it("are kept, found and deleted", () => {
-    const storage = memory();
-    new SavedTunings(() => storage).add("Sad", sad);
-    const again = new SavedTunings(() => storage);
+    const texts = memory();
+    new SavedTunings(texts).add("Sad", sad);
+    const again = new SavedTunings(texts);
     expect(findTuning(again.all, sad)?.name).toBe("Sad");
     again.remove("Sad");
     expect(again.all).toEqual([]);
   });
 
   it("need a new name", () => {
-    const tunings = new SavedTunings(((storage) => () => storage)(memory()));
+    const tunings = new SavedTunings(memory());
     tunings.add("Sad", sad);
     for (const name of ["", "sad", "drop d"]) expect(() => tunings.add(name, sad)).toThrow();
     expect(tunings.all.length).toBe(1);
   });
 
-  it("survive damaged or missing storage", () => {
-    expect(new SavedTunings(() => memory("{")).all).toEqual([]);
-    expect(new SavedTunings(() => memory('[null, {"name": "Bad", "semitones": [99]}]')).all).toEqual([]);
-    const blocked = new SavedTunings(() => { throw new Error("denied"); });
-    expect(blocked.all).toEqual([]);
-    expect(() => blocked.add("Sad", sad)).toThrow(/doesn't let/);
+  it("survive damaged texts", () => {
+    expect(new SavedTunings(memory("{")).all).toEqual([]);
+    expect(new SavedTunings(memory('[null, {"name": "Bad", "semitones": [99]}]')).all).toEqual([]);
+    expect(new Labels(memory("[")).of("Spank")).toBe("Spank");
+  });
+
+  it("keep one label when another is set", () => {
+    const texts = memory();
+    new Labels(texts).set("Spank", "My strat");
+    new Labels(texts).set("Semi BluesKing", "Blues");
+    expect(["Spank", "Semi BluesKing"].map((name) => new Labels(texts).of(name))).toEqual(["My strat", "Blues"]);
+    new Labels(texts).set("Spank", "");
+    expect(new Labels(texts).of("Spank")).toBe("Spank");
   });
 
   it("have built-in names that differ", () => {
