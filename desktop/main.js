@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, dialog, Menu, net, session, shell } from "electron";
 import { download, isReleaseLink, latestRelease, releasePage } from "./releases.js";
 
@@ -202,7 +203,12 @@ function openWindow() {
   });
   webContents.on("did-finish-load", () => void pageLoaded()); // also after a reload
   // Also stops a file dropped on the window from replacing the page.
-  webContents.on("will-navigate", (event) => event.preventDefault());
+  webContents.on("will-navigate", (event) => {
+    event.preventDefault();
+    const { href, search, searchParams } = new URL(event.url);
+    // The page's own link to the simulated guitar.
+    if (href === `${pathToFileURL(PAGE).href}${search}`) void loadPage({ ...options, demo: searchParams.has("demo") });
+  });
   // Chrome asks this by itself. Electron would refuse to close without a word.
   webContents.on("will-prevent-unload", (event) => {
     const response = dialog.showMessageBoxSync(window, {

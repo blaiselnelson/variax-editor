@@ -4,6 +4,8 @@ import type { Settings } from "./settings";
 export interface Part {
   readonly id: number;
   readonly name: string;
+  /** Known by name only: there is no sound data to put into a preset. */
+  readonly missing?: boolean;
 }
 
 /** One preset being edited. Immutable: every change makes a new one. */

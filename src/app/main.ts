@@ -11,6 +11,7 @@ import { SoundLibrary } from "../editor/sound-library";
 import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
+import { savedSounds, saveSounds } from "./saved-sounds";
 import { setUpThemeSwitch } from "./theme";
 import { setUpUpdateNotice } from "./update-notice";
 
@@ -179,9 +180,11 @@ async function openFile(file: File): Promise<void> {
     if (SoundLibrary.recognises(data)) {
       const library = new SoundLibrary(data);
       editor.useLibrary(library);
+      const kept = await saveSounds(data).then(() => true, () => false);
       setStatus(
         `Loaded ${library.bodies.length} bodies and ${library.pickups.length} pickups from Workbench HD. ` +
-          "You can now use them in a backup, and paste Workbench HD presets into it. Load the file again next time you open this page.",
+          "You can now use them in a backup, and paste Workbench HD presets into it. " +
+          (kept ? "They are kept on this computer for next time." : "They couldn't be kept, so load the file again next time."),
       );
       return;
     }
@@ -194,6 +197,12 @@ async function openFile(file: File): Promise<void> {
   } catch (error) {
     showError(error);
   }
+}
+
+/** Without the saved file everything still works, and the user can open it again. */
+async function restoreSounds(): Promise<void> {
+  const data = await savedSounds();
+  if (data) editor.useLibrary(new SoundLibrary(data));
 }
 
 function saveCopy(): void {
@@ -248,6 +257,7 @@ window.addEventListener("beforeunload", (event) => {
   if (editor.document?.unsaved) event.preventDefault();
 });
 
+void restoreSounds().catch((error) => note(`saved sounds: ${String(error)}`));
 setUpThemeSwitch(element("theme"));
 setUpUpdateNotice(element("update"));
 element("simulated").hidden = !simulate;

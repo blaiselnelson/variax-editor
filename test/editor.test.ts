@@ -254,10 +254,11 @@ describe("the open document", () => {
     expect(saved.presets.slice(1)).toEqual(backup.presets.slice(1));
   });
 
-  it("offers only parts that the backup contains", async () => {
+  it("lists every part, and marks those the backup has no sound data for", async () => {
     const doc = EditorDocument.fromBackup(await simulatedBackup());
-    expect(doc.bodies.length).toBeLessThan(BODIES.length);
-    expect(doc.pickups).toHaveLength(PICKUPS.length);
+    expect([doc.bodies.length, doc.pickups.length]).toEqual([BODIES.length, PICKUPS.length]);
+    expect(doc.bodies.filter((p) => !p.missing).map((p) => p.id).sort()).toEqual([...new Set(doc.presets.map((p) => p.body!.id))].sort());
+    expect(doc.pickups.some((p) => p.missing)).toBe(false);
   });
 });
 
@@ -287,6 +288,7 @@ describe("the user's own Workbench HD sounds", () => {
     const doc = EditorDocument.fromBackup(await simulatedBackup());
     doc.library = library;
     expect([doc.bodies.length, doc.pickups.length]).toEqual([24, 34]);
+    expect([...doc.bodies, ...doc.pickups].some((p) => p.missing)).toBe(false);
     const sitar = doc.bodies.find((p) => p.name === "Electric Sitar")!;
     const pickup = library.pickups[30]!;
     const after = doc.presets[0]!.withBody(sitar).withPickup(1, pickup) as GuitarPreset;

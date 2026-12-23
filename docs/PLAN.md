@@ -33,8 +33,8 @@ keeps working after Line 6 stops supporting it.
 | 5. Body and pickup swaps (built, import tested with the real sound file) | Build new guitars from the modelled parts | All 24 bodies and 34 pickups can be chosen |
 | 6. Workbench HD files (built, the 60 factory presets open and save back unchanged) | Open and save its preset, bank and bundle files | Files round-trip byte for byte |
 
-Every body and pickup comes from the user's own `WB2Base.ast`, read when they
-open it. Never add that file, or anything from it, to this project.
+Every body and pickup comes from the user's own `WB2Base.ast`. They open it
+once, and it is kept in their browser or app. Never add that file, or anything from it, to this project.
 
 Workbench HD also has these, and this app doesn't yet:
 

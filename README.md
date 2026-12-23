@@ -56,10 +56,12 @@ The page is dark. **Light mode**, at the top right, changes that and is remember
 To edit a file, build the page as below, open it and click **Open a file**.
 No guitar is needed.
 
-A backup only contains the bodies and pickups your presets use. For all of them,
-also open `WB2Base.ast` from your own copy of Workbench HD. On a Mac, right-click
+All bodies and pickups are listed, but a backup only has the sound data of those
+your presets use. The others are greyed out. To use them all, also open `WB2Base.ast` from your own copy of Workbench HD. On a Mac, right-click
 Workbench HD in Finder, choose **Show Package Contents** and look in
-`Contents/Resources`. The file is read on your computer and not sent anywhere.
+`Contents/Resources`. You only need to do this once: the file is kept in the app or
+browser on your computer, and not sent anywhere. **Edit labels** below the bodies
+lets you give any body or pickup your own name.
 Don't share it: it belongs to Line 6. To move a Workbench HD preset into a
 backup, select it, click **Copy**, open the backup and click **Paste**.
 
@@ -73,8 +75,8 @@ needed.
    switches on.
 4. Click **Connect guitar**, then **Back up guitar**.
 
-To try it with a simulated guitar, add `?demo` to the address, or choose **Use a
-Simulated Guitar** from the **Guitar** menu of the Mac app.
+To try it with a simulated guitar, add `?demo` to the address, or click **try a
+simulated guitar** on the first screen.
 
 If something fails, **Save connection log** writes every message exchanged to
 a text file. Please attach it to any bug report. Backups contain copies of the

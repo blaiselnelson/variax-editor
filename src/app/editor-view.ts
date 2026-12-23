@@ -3,6 +3,7 @@ import type { EditorDocument } from "../editor/document";
 import type { SoundLibrary } from "../editor/sound-library";
 import type { EditablePreset } from "../editor/preset";
 import { ART_DEFINITIONS } from "./guitar-art";
+import { Labels } from "./labels";
 import { presetForm, type FormView } from "./preset-form";
 import { SavedTunings } from "./tunings";
 
@@ -30,7 +31,8 @@ function revealChoice(picker: HTMLElement): void {
 export class EditorView {
   private doc: EditorDocument | null = null;
   private selected = 0;
-  private view: FormView = { tab: "pickups", pickup: 2, bankLink: false, linked: [] };
+  private view: FormView = { tab: "pickups", pickup: 2, bankLink: false, linked: [], labelling: false };
+  private readonly labels = new Labels();
   private readonly tunings = new SavedTunings();
   /** Which choices the pickers were last scrolled to. */
   private scrolledTo = "";
@@ -161,6 +163,8 @@ export class EditorView {
             doc.replace(index, preset.withSettings({ ...preset.settings, name }));
           }),
         select: (other) => this.select(other),
+        labels: this.labels,
+        setLabel: (name, label) => this.step(() => this.labels.set(name, label)),
         tunings: this.tunings.all,
         saveTuning: (name, semitones) => this.step(() => this.tunings.add(name, semitones)),
         deleteTuning: (name) => this.step(() => this.tunings.remove(name)),

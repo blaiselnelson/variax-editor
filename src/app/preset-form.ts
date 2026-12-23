@@ -5,7 +5,7 @@
  */
 import { PICKUPS, usualParts } from "../editor/catalog";
 import type { EditorDocument } from "../editor/document";
-import type { EditablePreset } from "../editor/preset";
+import type { EditablePreset, Part } from "../editor/preset";
 import {
   LIMITS, NAME_LENGTH, PARTS, PICKUP_NAMES, STRING_NAMES, TWELVE_STRING, moveTogether,
   type Limits, type PartSetting, type PerString, type PickupSettings, type Settings,
@@ -13,6 +13,7 @@ import {
 import { noteName } from "../protocol/models";
 import { button, checkbox, choice, drawing, field, knob, make, numberInput, stringLane, table } from "./controls";
 import { bodyThumbnail, guitarSvg, pickupThumbnail } from "./guitar-art";
+import { LABEL_LENGTH, type Labels } from "./labels";
 import { movablePickup } from "./movable-pickup";
 import { BUILT_IN_TUNINGS, findTuning, type Tuning } from "./tunings";
 
@@ -25,6 +26,8 @@ export interface FormView {
   bankLink: boolean;
   /** Which settings change for all six strings together. */
   linked: readonly StringSetting[];
+  /** The names of bodies and pickups can be typed over. */
+  labelling: boolean;
 }
 type StringSetting = "tuning" | "level" | "cents" | "mix";
 
@@ -35,6 +38,8 @@ export interface PresetActions {
   rename(name: string): void;
   show(view: Partial<FormView>): void;
   select(index: number): void;
+  labels: Labels;
+  setLabel(name: string, label: string): void;
   /** The user's own. */
   tunings: readonly Tuning[];
   saveTuning(name: string, semitones: readonly number[]): void;
@@ -49,6 +54,7 @@ export interface PresetActions {
 }
 
 const UNKNOWN_PART = "Not recognised";
+const partLabel = (part: Part | null | undefined, { labels }: PresetActions) => (part ? labels.of(part.name) : UNKNOWN_PART);
 /** Pickups as they sit under the strings, neck first. */
 const NECK_FIRST = [2, 1, 0];
 
@@ -104,10 +110,10 @@ export function presetForm(doc: EditorDocument, index: number, view: FormView, a
         ),
         ...(view.tab === "pickups"
           ? pickupPanel(doc, preset, view, actions, change)
-          : view.tab === "strings" ? stringPanel(doc, settings, view, actions, change) : potPanel(settings, change)),
+          : view.tab === "strings" ? stringPanel(doc, settings, view, actions, change) : potPanel(settings, actions, change)),
       ),
     ),
-    ...bodyRow(doc, preset, actions),
+    ...bodyRow(doc, preset, view, actions),
     make(
       "div",
       { className: "knobs" },
@@ -191,21 +197,40 @@ function stage(preset: EditablePreset, view: FormView, actions: PresetActions, c
       select();
     });
   });
-  return make("div", { className: "stage" }, make("h3", { id: "body-name" }, preset.body?.name ?? UNKNOWN_PART), picture);
+  return make("div", { className: "stage" }, make("h3", { id: "body-name" }, partLabel(preset.body, actions)), picture);
 }
 
-function bodyRow(doc: EditorDocument, preset: EditablePreset, actions: PresetActions): Node[] {
+/** One body or pickup to choose, or while labelling, to rename. */
+function partTile(id: string, part: Part, art: string, chosen: boolean, view: FormView, actions: PresetActions, use: () => void): HTMLElement {
+  const picture = drawing("art", art);
+  const label = actions.labels.of(part.name);
+  const className = part.missing ? "tile missing" : "tile";
+  if (!view.labelling) {
+    const tile = choice(id, className, chosen, use, picture, label);
+    tile.disabled = part.missing === true;
+    return tile;
+  }
+  const input = make("input", { id: `${id}-label`, ariaLabel: `Label for ${part.name}`, placeholder: part.name, maxLength: LABEL_LENGTH, value: label });
+  input.addEventListener("change", () => actions.setLabel(part.name, input.value.trim()));
+  return make("div", { className }, picture, input);
+}
+
+function bodyRow(doc: EditorDocument, preset: EditablePreset, view: FormView, actions: PresetActions): Node[] {
   const row = make(
     "div",
     { id: "bodies", className: "picker bodies", role: "group", ariaLabel: "Bodies" },
     ...doc.bodies.map((part) =>
-      choice(`body-${part.id}`, "tile", part.id === preset.body?.id, () => actions.change((current) => current.withBody(part)),
-        drawing("art", bodyThumbnail(part.name)), part.name),
+      partTile(`body-${part.id}`, part, bodyThumbnail(part.name), part.id === preset.body?.id, view, actions, () =>
+        actions.change((current) => current.withBody(part))),
     ),
   );
-  if (!doc.backup || doc.library) return [row];
-  const hint = "These are the bodies and pickups used in this backup. For all of them, use Open a file to open WB2Base.ast from your own copy of Workbench HD.";
-  return [row, make("p", { className: "hint" }, hint)];
+  const labelling = choice("labelling", "link", view.labelling, () => actions.show({ labelling: !view.labelling }), "Edit labels");
+  const hint = view.labelling
+    ? "Type your own names for bodies and pickups. Empty a box to bring back the built-in name. They are kept on this computer."
+    : [...doc.bodies, ...doc.pickups].some((part) => part.missing)
+      ? "Greyed-out bodies and pickups have no sound data yet. Click Open a file and choose WB2Base.ast from your own copy of Workbench HD. You only need to do that once."
+      : "";
+  return [row, make("p", { className: "hint" }, labelling, " ", hint)];
 }
 
 function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView, actions: PresetActions, change: Change): Node[] {
@@ -213,13 +238,13 @@ function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView
   const selected = view.pickup;
   const cards = NECK_FIRST.map((i) => {
     const label = PICKUP_NAMES[i]!;
-    const partName = preset.pickups[i]?.name ?? UNKNOWN_PART;
+    const part = preset.pickups[i];
     const { on } = settings.pickups[i]!;
     return make(
       "div",
       { className: on ? "card" : "card off" },
       choice(`pickup-${i}`, "tile", i === selected, () => actions.show({ pickup: i }),
-        make("strong", {}, label), drawing("art", pickupThumbnail(partName)), partName),
+        make("strong", {}, label), drawing("art", pickupThumbnail(part?.name ?? UNKNOWN_PART)), partLabel(part, actions)),
       make("label", {}, checkbox(`pickup-${i}-on`, `${label} pickup on`, on, (next) => changePickup(change, i, { on: next })), "On"),
     );
   });
@@ -256,9 +281,8 @@ function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView
         "div",
         { id: "pickup-parts", className: "picker parts", role: "group", ariaLabel: `${label} pickup model` },
         ...doc.pickups.map((part) =>
-          choice(`part-${part.id}`, "tile", part.id === preset.pickups[selected]?.id,
-            () => actions.change((current) => current.withPickup(selected, part)),
-            drawing("art", pickupThumbnail(part.name)), part.name),
+          partTile(`part-${part.id}`, part, pickupThumbnail(part.name), part.id === preset.pickups[selected]?.id, view, actions, () =>
+            actions.change((current) => current.withPickup(selected, part))),
         ),
       ),
     ),
@@ -274,7 +298,7 @@ function partSwitch(label: string, part: PartSetting, settings: Settings, change
   return make("div", { className: "switch", role: "group", ariaLabel: label }, label, make("span", { className: "segments" }, ...choices));
 }
 
-function potPanel(settings: Settings, change: Change): Node[] {
+function potPanel(settings: Settings, { labels }: PresetActions, change: Change): Node[] {
   const menu = (label: string, name: string, part: PartSetting) => {
     const value = settings.parts[part];
     const select = make("select", { id: part, ariaLabel: `${name} ${label.toLowerCase()}` });
@@ -285,7 +309,7 @@ function potPanel(settings: Settings, change: Change): Node[] {
   };
   const defaults = make("select", { id: "usual-parts" }, new Option("Choose a pickup", "", true, true));
   for (const { name } of [...PICKUPS].sort((a, b) => a.name.localeCompare(b.name))) {
-    if (usualParts(name)) defaults.append(new Option(name));
+    if (usualParts(name)) defaults.append(new Option(labels.of(name), name));
   }
   defaults.addEventListener("change", () => change((current) => ({ parts: { ...current.parts, ...usualParts(defaults.value) } })));
   const control = (name: string, ...menus: Node[]) => make("div", { className: "pot" }, make("h3", {}, `${name} control`), ...menus);
