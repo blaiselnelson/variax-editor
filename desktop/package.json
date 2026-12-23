@@ -1,0 +1,20 @@
+{
+  "name": "variax-editor-desktop",
+  "productName": "Variax Editor",
+  "version": "0.1.0",
+  "description": "Variax Editor as a Mac app",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dmg": "electron-builder --mac --universal --publish never",
+    "smoke": "node smoke.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  }
+}

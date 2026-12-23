@@ -3,6 +3,9 @@
 Do these in order, and stop at the first one that fails. After a failure, use
 **Save connection log** and attach the file to an issue.
 
+These work the same in the Mac app and in Chrome. If the app can't connect, try
+the page in Chrome: that tells apart a fault in the app and one in the editor.
+
 ## Reading (safe, changes nothing)
 
 1. **Connect guitar** shows the right model and a version number.
@@ -19,7 +22,9 @@ Do these in order, and stop at the first one that fails. After a failure, use
 Keep the backup file, and a second copy of it, somewhere safe. If you can, also
 save a bundle from Workbench HD.
 
-6. Add `?untested-storing` to the address, connect and back up again.
+6. In Chrome, add `?untested-storing` to the address. In the Mac app, choose
+   **Allow Storing on Guitar (Untested)…** from the **Guitar** menu and accept
+   the warning. Then connect and back up again.
 7. Change only the name of a preset in a Custom bank and click **Store on
    guitar**. It should report that it read the preset back.
 8. Reconnect and back up again. Only that preset should differ.

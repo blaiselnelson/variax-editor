@@ -1,0 +1,72 @@
+name: Mac app
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [desktop/**, src/**, index.html, package-lock.json, .github/workflows/mac-app.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npx install-electron # for the Chromium licences that go into the app
+        working-directory: desktop
+      - run: npm run dmg
+        working-directory: desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          path: desktop/release/*.dmg
+          archive: false
+          if-no-files-found: error
+
+  # Installs the .dmg as a user would, on both kinds of Mac.
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+        working-directory: desktop
+      - uses: actions/download-artifact@v8
+        with:
+          path: dmg
+      - name: Install
+        run: |
+          hdiutil attach "$(find dmg -name '*.dmg' -type f)" -nobrowse -mountpoint /tmp/variax
+          cp -R "/tmp/variax/Variax Editor.app" /Applications/
+          hdiutil detach /tmp/variax
+      - name: Check the signature and both processor types
+        run: |
+          codesign --verify --deep --strict --verbose=2 "/Applications/Variax Editor.app"
+          lipo "/Applications/Variax Editor.app/Contents/MacOS/Variax Editor" -verify_arch arm64 x86_64
+          plutil -p "/Applications/Variax Editor.app/Contents/Info.plist" | grep -E 'MinimumSystem|ShortVersion'
+      - name: Start it and try it
+        run: node smoke.js "/Applications/Variax Editor.app/Contents/MacOS/Variax Editor" "$RUNNER_TEMP/app.png"
+        working-directory: desktop
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshot-${{ matrix.os }}
+          path: ${{ runner.temp }}/app.png
+          if-no-files-found: ignore

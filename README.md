@@ -20,6 +20,29 @@ It can:
 and captured messages. Storing presets on the guitar is therefore switched off.
 [docs/HARDWARE_CHECKS.md](docs/HARDWARE_CHECKS.md) lists what needs checking.
 
+## Get the Mac app
+
+The app works on Apple silicon and Intel Macs with macOS 13 or newer, and
+doesn't need Chrome. Open the newest successful run of the
+[Mac app build](https://github.com/blaiselnelson/variax-editor/actions/workflows/mac-app.yml),
+sign in to GitHub and download the `.dmg` under **Artifacts**. Open it and drag
+Variax Editor to Applications.
+
+It isn't signed with a paid Apple account, so macOS blocks it the first time:
+
+1. Open Variax Editor. When macOS says it can't check the app, click **Done**,
+   not **Move to Trash**.
+2. Open **System Settings**, then **Privacy & Security**. Scroll down to the
+   message about Variax Editor and click **Open Anyway**.
+3. Click **Open Anyway** or **Open** again when asked, and enter your password if
+   macOS wants it.
+
+After that it opens normally. A new version needs the same steps once more. The
+first time you save, macOS may ask to use your Downloads folder: click **Allow**.
+
+Reading a real guitar with the app hasn't been tried yet. If it fails, use the
+page in Chrome instead.
+
 ## Use it
 
 The page is dark. **Light mode**, at the top right, changes that and is remembered.
@@ -34,17 +57,18 @@ Workbench HD in Finder, choose **Show Package Contents** and look in
 Don't share it: it belongs to Line 6. To move a Workbench HD preset into a
 backup, select it, click **Copy**, open the backup and click **Paste**.
 
-To read a guitar you need Chrome or Edge on a computer (Safari and Firefox can't reach USB
-devices) and the Line 6 Variax USB Interface. No Line 6 software or driver is
+To read a guitar you need the Mac app, or Chrome or Edge on a computer (Safari and Firefox
+can't reach USB devices), and the Line 6 Variax USB Interface. No Line 6 software or driver is
 needed.
 
-1. Build the page as below, then open `dist/index.html` in Chrome.
+1. Open the Mac app. Or build the page as below and open `dist/index.html` in Chrome.
 2. Quit Workbench HD, Line 6 Central and Line 6 Monkey.
 3. Connect the guitar, and plug a 1/4" cable into its output jack so it
    switches on.
 4. Click **Connect guitar**, then **Back up guitar**.
 
-Add `?demo` to the address to try it with a simulated guitar.
+To try it with a simulated guitar, add `?demo` to the address, or choose **Use a
+Simulated Guitar** from the **Guitar** menu of the Mac app.
 
 If something fails, **Save connection log** writes every message exchanged to
 a text file. Please attach it to any bug report. Backups contain copies of the
@@ -59,6 +83,15 @@ npm install
 npm run dev     # local server
 npm test
 npm run build   # one self-contained file: dist/index.html
+```
+
+The Mac app is in `desktop/`, and shows the page you built last:
+
+```sh
+cd desktop
+npm install
+npm start       # run it
+npm run dmg     # build the .dmg, on a Mac
 ```
 
 [docs/PLAN.md](docs/PLAN.md) is the roadmap.
