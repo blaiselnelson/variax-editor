@@ -58,7 +58,7 @@ Line 6's own way back is to reinstall the firmware with Line 6 Monkey. The
 ways this project can offer, best available first:
 
 1. **A backup from another owner** (built). Opening it adds its sounds.
-2. **Line 6's firmware file** (built, not tried on the real file). It holds the 60
+2. **Line 6's firmware file** (built, tried with the real 2.23 file). It holds the 60
    factory presets uncompressed. The app only reads the file. This helps as
    long as people can get it; the project can't host it.
 3. **Permission from Line 6** to include the sounds. Not asked yet.
