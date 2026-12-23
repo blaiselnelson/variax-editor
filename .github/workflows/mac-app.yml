@@ -72,5 +72,32 @@ jobs:
         if: always()
         with:
           name: screenshot-${{ matrix.os }}
-          path: ${{ runner.temp }}/app.png
+          path: ${{ runner.temp }}/app*.png
           if-no-files-found: ignore
+
+  # A new version number in desktop/package.json becomes a public release, once
+  # it is on main and has been tried. The app looks there for updates.
+  release:
+    needs: try
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*.dmg"
+          path: dmg
+      - name: Release this version, unless that is already done
+        run: |
+          version=$(node -p 'require("./desktop/package.json").version')
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "Version $version is already released."
+            exit 0
+          fi
+          gh release create "v$version" "$(find dmg -name "Variax-Editor-$version.dmg" -type f)" \
+            --target "$GITHUB_SHA" --title "Variax Editor $version" --notes-file desktop/release-notes.md

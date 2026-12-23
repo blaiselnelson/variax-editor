@@ -12,6 +12,7 @@ import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
 import { setUpThemeSwitch } from "./theme";
+import { setUpUpdateNotice } from "./update-notice";
 
 const options = new URLSearchParams(location.search);
 const simulate = options.has("demo");
@@ -248,6 +249,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 setUpThemeSwitch(element("theme"));
+setUpUpdateNotice(element("update"));
 element("simulated").hidden = !simulate;
 element("writes-on").hidden = !storingEnabled;
 element("write-state").hidden = storingEnabled;

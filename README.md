@@ -23,10 +23,9 @@ and captured messages. Storing presets on the guitar is therefore switched off.
 ## Get the Mac app
 
 The app works on Apple silicon and Intel Macs with macOS 13 or newer, and
-doesn't need Chrome. Open the newest successful run of the
-[Mac app build](https://github.com/blaiselnelson/variax-editor/actions/workflows/mac-app.yml),
-sign in to GitHub and download the `.dmg` under **Artifacts**. Open it and drag
-Variax Editor to Applications.
+doesn't need Chrome. Download the `.dmg` from the
+[latest release](https://github.com/blaiselnelson/variax-editor/releases/latest),
+open it and drag Variax Editor to Applications.
 
 It isn't signed with a paid Apple account, so macOS blocks it the first time:
 
@@ -37,7 +36,9 @@ It isn't signed with a paid Apple account, so macOS blocks it the first time:
 3. Click **Open Anyway** or **Open** again when asked, and enter your password if
    macOS wants it.
 
-After that it opens normally. A new version needs the same steps once more. The
+After that it opens normally. When it opens, it asks GitHub whether there is a
+newer version and shows a download button if so. Nothing about you or your
+presets is sent. A new version needs the same steps once more. The
 first time you save, macOS may ask to use your Downloads folder: click **Allow**.
 
 Reading a real guitar with the app hasn't been tried yet. If it fails, use the
@@ -93,6 +94,11 @@ npm install
 npm start       # run it
 npm run dmg     # build the .dmg, on a Mac
 ```
+
+To release a new version, change the version in `desktop/package.json` (with
+`npm version <number> --no-git-tag-version`) and describe it in
+`desktop/release-notes.md`. Once that is merged, GitHub builds it, tries it and
+publishes it, and installed apps show the update notice.
 
 [docs/PLAN.md](docs/PLAN.md) is the roadmap.
 [docs/PROTOCOL.md](docs/PROTOCOL.md) describes how the guitar talks.

@@ -184,3 +184,6 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .pickup-settings label input { width: 4.5rem; }
 .pot { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; padding-bottom: 1.25rem; }
 #preset .pot h3 { flex-basis: 100%; margin: 0; }
+#update { margin: 1rem 0; }
+#update-download { margin: 0 0.5rem; font-weight: 600; }
+#update button { padding: 0.15rem 0.6rem; font-size: 0.875rem; }

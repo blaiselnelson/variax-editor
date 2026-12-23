@@ -15,6 +15,8 @@ keeps working after Line 6 stops supporting it.
   a window, a menu for the options in the address, and saving to Downloads.
   It is signed without an Apple account, so macOS warns the first time.
   `desktop/electron-builder.yml` says what to change once there is one.
+  When it opens it looks for a newer version in this repository's releases, which
+  only works while the repository is public. It never installs anything itself.
 - **Nothing from Line 6 is included.** No artwork, firmware or factory sounds.
   The guitars are original drawings, in `src/app/guitar-art.ts`.
 - **The layout follows Workbench HD:** presets on the left, the guitar with its
