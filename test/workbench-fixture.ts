@@ -57,6 +57,15 @@ export function bundleFile(): number[] {
   return container("FORM", "WB2B", chunk("HEAD", Array(13).fill(8), 0x33), container("LIST", "BANK", ...banks));
 }
 
+/** A firmware file with the given presets where the factory ones go, after another region. */
+export function firmwareFile(presets: readonly Uint8Array[], product = 0x70005): Uint8Array {
+  const region = (type: number, start: number, length: number) => chunk("dinf", [type, 0, start, length].flatMap(u32));
+  const memory = new Uint8Array(64 * 4096).fill(0xff);
+  presets.forEach((preset, slot) => memory.set(preset, slot * 4096));
+  const head = [0x10000, 0x02230000, product, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].flatMap(u32);
+  return Uint8Array.from(container("FORM", "L6FF", chunk("HEAD", head), region(0, 0, 48), region(1, 48, memory.length), chunk("data", [...Array(48).fill(1), ...memory])));
+}
+
 /** A sound file with noise for sounds. The real one doesn't pad odd-length chunks. */
 export function soundFile(change: (words: number[], id: number) => number[] = (words) => words): Uint8Array {
   const raw = (id: string, data: number[]) => [...ascii(id), ...u32(data.length), ...data];

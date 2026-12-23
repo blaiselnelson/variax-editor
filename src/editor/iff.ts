@@ -1,4 +1,4 @@
-/** The chunk container Workbench HD files use, kept so that unchanged parts save back byte for byte. */
+/** The chunk container of Line 6's files, kept so that unchanged parts save back byte for byte. */
 
 export interface Leaf {
   readonly id: string;
@@ -29,17 +29,17 @@ export function parseChunks(data: Uint8Array, { padded = true, depth = 0 } = {})
   const chunks: Chunk[] = [];
   let at = 0;
   while (at < data.length) {
-    if (data.length - at < 8 || depth > MAX_DEPTH) throw new Error("This Workbench HD file is damaged.");
+    if (data.length - at < 8 || depth > MAX_DEPTH) throw new Error("This Line 6 file is damaged.");
     const id = latin1(data.subarray(at, at + 4));
     const length = view.getUint32(at + 4);
     const start = at + 8;
     const end = start + length;
     const filler = padded ? length % 2 : 0;
     const next = end + filler;
-    if (next > data.length) throw new Error("This Workbench HD file is damaged.");
+    if (next > data.length) throw new Error("This Line 6 file is damaged.");
     const body = data.subarray(start, end);
     if (id === "FORM" || id === "LIST") {
-      if (length < 4 || filler) throw new Error("This Workbench HD file is damaged.");
+      if (length < 4 || filler) throw new Error("This Line 6 file is damaged.");
       chunks.push({ id, type: latin1(body.subarray(0, 4)), children: parseChunks(body.subarray(4), { padded, depth: depth + 1 }) });
     } else {
       chunks.push({ id, data: body, pad: filler ? data[end]! : 0 });

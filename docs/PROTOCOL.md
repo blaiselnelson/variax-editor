@@ -141,6 +141,17 @@ Workbench HD number, and `MDAT` has a 16-byte header and then little-endian
 32-bit words. A body is a whole 1,092-word preset. A pickup is its number on
 the guitar, then the 29 words of its block. [W]
 
+## Line 6's firmware file
+
+`FORM L6FF`, for firmware 2.23 not compressed. `HEAD` has the version in its second
+number and the product, `00070005`, in its third. Each `dinf` gives a region's
+type, version, place in `data` and length. The region of type 1 holds the
+factory presets, one every 4,096 bytes, in the same form as on the guitar. After
+the 60th follow five for the JTV-89's own pickups, whose numbers are left empty, so this app
+skips them. [W]
+
+## Converting
+
 To turn a Workbench HD preset into a guitar preset, take the body, put in the
 standard pitch filters unless it is a 12-string (word 1 has the pitch flags),
 add the pickups, then write every setting.

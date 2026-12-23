@@ -9,6 +9,7 @@ import { formatTuning, modelName } from "../protocol/models";
 import { EditorDocument } from "../editor/document";
 import { SoundLibrary, type Sounds } from "../editor/sound-library";
 import { BODIES, PICKUPS } from "../editor/catalog";
+import { factoryPresets, isFirmwareFile } from "../editor/firmware-file";
 import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
@@ -209,12 +210,19 @@ async function openFile(file: File): Promise<void> {
       );
       return;
     }
-    const doc = WorkbenchFile.recognises(data)
-      ? EditorDocument.fromWorkbenchFile(file.name, data)
-      : EditorDocument.fromBackup(parseBackup(new TextDecoder().decode(data)));
+    const firmware = isFirmwareFile(data);
+    const doc = firmware
+      ? EditorDocument.fromBackup(factoryPresets(data, new Date()), `Factory presets from ${file.name}`)
+      : WorkbenchFile.recognises(data)
+        ? EditorDocument.fromWorkbenchFile(file.name, data)
+        : EditorDocument.fromBackup(parseBackup(new TextDecoder().decode(data)));
     if (!mayReplaceDocument()) return;
     openDocument(doc);
-    setStatus(`Opened ${file.name}`);
+    setStatus(
+      firmware
+        ? "Opened the factory presets. Nothing is sent to a guitar. Their bodies and pickups can now go into your backup, and you can copy whole presets into it."
+        : `Opened ${file.name}`,
+    );
   } catch (error) {
     showError(error);
   }

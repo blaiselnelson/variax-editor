@@ -56,6 +56,7 @@ Done, with the files from a real copy:
 
 Still to do:
 
+- Line 6's firmware file for the James Tyler Variax opens and shows 60 presets.
 - Wiring, Polarity and a slanted pickup's angle look the same in Workbench HD as
   here. Their meaning is inferred: see [PROTOCOL.md](PROTOCOL.md).
 - A preset edited and saved here opens in Workbench HD with the same settings.

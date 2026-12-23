@@ -14,7 +14,8 @@ import { floatFromWords, floatWords, fromHex } from "../src/protocol/bytes";
 import { WORD, presetChecksum, presetWords } from "../src/protocol/preset";
 import { toGuitarPreset } from "../src/editor/convert";
 import { SoundLibrary } from "../src/editor/sound-library";
-import { bankFile, bundleFile, chunk, presetFile, soundFile } from "./workbench-fixture";
+import { factoryPresets, isFirmwareFile } from "../src/editor/firmware-file";
+import { bankFile, bundleFile, chunk, firmwareFile, presetFile, soundFile } from "./workbench-fixture";
 
 const guitarPreset = (slot = 12) => GuitarPreset.fromBytes(simulatedPreset(slot));
 const words = (preset: GuitarPreset) => presetWords(preset.toBytes());
@@ -368,5 +369,27 @@ describe("the user's own Workbench HD sounds", () => {
     const neck = library.pickups.find((p) => p.name === made.pickups[2]!.name)!;
     expect(words(pasted).slice(969, 998)).toEqual(neck.words.slice(911, 940));
     expect(demo.adopt(real.presets[0]!, real)).toBe(real.presets[0]);
+  });
+});
+
+describe("a firmware file", () => {
+  const presets = Array.from({ length: 60 }, (_, slot) => simulatedPreset(slot));
+
+  it("brings back the sounds of a guitar whose presets were all replaced", async () => {
+    const file = firmwareFile(presets);
+    expect(isFirmwareFile(file)).toBe(true);
+    const factory = factoryPresets(file, new Date(0));
+    expect(factory.presets.map((p) => fromHex(p.data))).toEqual(presets);
+    expect([factory.simulated, factory.edited, factory.guitar.versionDigits]).toEqual([false, true, "0223"]);
+    const used = EditorDocument.fromBackup(await backupWithFewSounds());
+    expect(used.bodies.filter((p) => !p.missing)).toHaveLength(1);
+    used.library = EditorDocument.fromBackup(factory).ownSounds;
+    expect([...used.bodies, ...used.pickups].filter((p) => p.missing)).toEqual([]);
+  });
+
+  it("is refused for another product, or when a preset is damaged", () => {
+    expect(() => factoryPresets(firmwareFile(presets, 0x70004), new Date())).toThrow(/James Tyler/);
+    expect(() => factoryPresets(firmwareFile(presets.slice(1)), new Date())).toThrow(/James Tyler/);
+    expect(() => factoryPresets(firmwareFile(presets).slice(0, 9000), new Date())).toThrow();
   });
 });
