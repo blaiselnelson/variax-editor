@@ -4,6 +4,7 @@ directories:
   output: release
 files:
   - main.js
+  - updates.js
   - from: ../dist
     to: page
     filter: index.html

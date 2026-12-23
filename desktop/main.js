@@ -5,7 +5,8 @@
  */
 import { existsSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, net, session, shell } from "electron";
+import { findUpdate, isDownload } from "./updates.js";
 
 const PAGE = app.isPackaged
   ? join(import.meta.dirname, "page", "index.html")
@@ -18,6 +19,8 @@ const isVariaxInterface = (device) => device.vendorId === 0x0e41 && device.produ
 const options = { "untested-storing": false, demo: false };
 /** @type {BrowserWindow | null} */
 let window = null;
+/** A newer version, once one is found: `{ version, url }`. */
+let update = null;
 
 /** The options that the page on show was really loaded with. */
 function readOptions() {
@@ -30,6 +33,25 @@ function loadPage(wanted) {
   const search = Object.keys(wanted).filter((name) => wanted[name]).join("&");
   // Fails when the user chooses to keep their unsaved changes. The page then stays as it was.
   return window.loadFile(PAGE, { search }).catch(() => {}).finally(readOptions);
+}
+
+/** The page shows the notice, so that it never covers anything or interrupts work. */
+function showUpdate() {
+  if (!update || !window) return;
+  const script = `dispatchEvent(new CustomEvent("app-update", { detail: ${JSON.stringify(update)} }))`;
+  window.webContents.executeJavaScript(script).catch(() => {});
+}
+
+/** When the app opens, `asked` is false and only good news is shown. */
+async function checkForUpdate(asked) {
+  let message = `No version newer than ${app.getVersion()} was found.`;
+  try {
+    update = await findUpdate(app.getVersion(), (...request) => net.fetch(...request));
+    if (update) return showUpdate();
+  } catch {
+    message = "Couldn't check for a new version. Check your internet connection and try again.";
+  }
+  if (asked && window) await dialog.showMessageBox(window, { message, buttons: ["OK"] });
 }
 
 async function setOption(name, on) {
@@ -75,7 +97,13 @@ function buildMenu() {
       ],
     },
     { role: "windowMenu" },
-    { role: "help", submenu: [{ label: "Variax Editor on GitHub", click: () => void shell.openExternal(PROJECT) }] },
+    {
+      role: "help",
+      submenu: [
+        { id: "check-for-update", label: "Check for Updates…", click: () => void checkForUpdate(true) },
+        { label: "Variax Editor on GitHub", click: () => void shell.openExternal(PROJECT) },
+      ],
+    },
   ]);
 }
 
@@ -128,7 +156,12 @@ function openWindow() {
     },
   });
   const { webContents } = window;
-  webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // The download button of the update notice goes to the browser. Nothing else may open a window.
+  webContents.setWindowOpenHandler(({ url }) => {
+    if (isDownload(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  webContents.on("did-finish-load", showUpdate); // again after a reload
   // Also stops a file dropped on the window from replacing the page.
   webContents.on("will-navigate", (event) => event.preventDefault());
   // Chrome asks this by itself. Electron would refuse to close without a word.
@@ -159,5 +192,6 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     setUpSession();
     openWindow();
+    void checkForUpdate(false);
   });
 }
