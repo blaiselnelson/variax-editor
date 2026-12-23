@@ -4,6 +4,7 @@ import { mergeSounds, type Sounds } from "../editor/sound-library";
 import type { EditablePreset } from "../editor/preset";
 import { ART_DEFINITIONS } from "./guitar-art";
 import { Labels } from "./labels";
+import { releasePhotos, type Photos } from "./photos";
 import { presetForm, type FormView } from "./preset-form";
 import type { Texts } from "./storage";
 import { SavedTunings } from "./tunings";
@@ -39,6 +40,7 @@ export class EditorView {
   private scrolledTo = "";
   private copied: { preset: EditablePreset; from: EditorDocument } | null = null;
   private library: Sounds | null = null;
+  private photos: Photos | null = null;
   private readonly hooks: EditorHooks;
   private pointerDown = false;
   private renderWaiting = false;
@@ -78,6 +80,14 @@ export class EditorView {
     if (this.doc) this.doc.library = this.library;
     this.render();
     return this.library;
+  }
+
+  /** Shows the user's Workbench HD pictures instead of drawings. */
+  showPhotos(photos: Photos): void {
+    const old = this.photos;
+    this.photos = photos;
+    this.render();
+    if (old) releasePhotos(old);
   }
 
   render(): void {
@@ -168,6 +178,7 @@ export class EditorView {
             doc.replace(index, preset.withSettings({ ...preset.settings, name }));
           }),
         select: (other) => this.select(other),
+        photos: this.photos,
         labels: this.labels,
         setLabel: (name, label) => this.step(() => this.labels.set(name, label)),
         tunings: this.tunings.all,

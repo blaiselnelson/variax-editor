@@ -1,9 +1,11 @@
 /**
  * Original drawings of the modelled guitars. They suggest each kind of
- * instrument and are not copies of Line 6's pictures. Everything is SVG in one
+ * instrument and are not copies of Line 6's pictures. Users who opened their own
+ * Workbench HD file see its photos in the same places instead. Everything is SVG in one
  * 320 x 440 space with the neck at the top and the low E string on the left.
  */
 import { LIMITS, PICKUP_NAMES, STRING_NAMES, clamp } from "../editor/settings";
+import type { Photo, Photos } from "./photos";
 
 /** An outline point. `true` makes a sharp corner there, otherwise it is rounded. */
 type Point = readonly [x: number, y: number, corner?: true];
@@ -259,6 +261,24 @@ export function pickupArt(name: string): string {
 /** Scale of the drawing along the strings. */
 export const UNITS_PER_INCH = 21.5;
 
+/**
+ * How Workbench HD's photos fit the drawing. Measured from the frets and bridges
+ * in them: every top has its bridge and strings in the same place and one scale.
+ */
+const PHOTO = { unitsPerPixel: UNITS_PER_INCH / 27, centerX: 161.5, bridgeY: 291 };
+
+function photoAt({ url, width, height }: Photo, x: number, y: number): string {
+  const size = (pixels: number) => (pixels * PHOTO.unitsPerPixel).toFixed(1);
+  return `<image href="${url}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${size(width)}" height="${size(height)}"/>`;
+}
+
+/** A photo or drawing of a pickup around 0,0. */
+function pickupPicture(name: string, photos: Photos | null): string {
+  const photo = photos?.pickups.get(name);
+  if (!photo) return pickupArt(name);
+  return photoAt(photo, (-photo.width / 2) * PHOTO.unitsPerPixel, (-photo.height / 2) * PHOTO.unitsPerPixel);
+}
+
 /** Puts a pickup where its settings say: inches from the bridge, and degrees. A damaged preset can hold any number. */
 export function pickupTransform(position: number, angle: number): string {
   const y = BRIDGE_Y - clamp(position, LIMITS.pickupPosition) * UNITS_PER_INCH;
@@ -276,19 +296,28 @@ export interface StagePickup {
 }
 
 /** The whole guitar. Each pickup is a button with the id `spot-0` to `spot-2`, and turns by its `.turn` ends. */
-export function guitarSvg(bodyName: string | undefined, pickups: readonly StagePickup[], twelve: boolean): string {
+export function guitarSvg(bodyName: string | undefined, pickups: readonly StagePickup[], twelve: boolean, photos: Photos | null = null): string {
   const look = lookOf(bodyName);
   const spots = pickups.map((pickup, i) => {
     const label = PICKUP_NAMES[i]!;
     const state = `${label} pickup: ${pickup.name}, ${pickup.on ? "on" : "off"}`;
     return (
       `<g id="spot-${i}" class="spot${pickup.on ? "" : " off"}" role="button" tabindex="0" aria-pressed="${pickup.selected}" aria-label="${escape(state)}" transform="${pickupTransform(pickup.position, pickup.angle)}">` +
-      `<title>${escape(state)}</title><g class="part">${pickupArt(pickup.name)}</g><rect class="ring" x="-46" y="-19" width="92" height="38" rx="8"/>` +
+      `<title>${escape(state)}</title><g class="part">${pickupPicture(pickup.name, photos)}</g><rect class="ring" x="-46" y="-19" width="92" height="38" rx="8"/>` +
       `<circle class="turn" cx="-46" r="7"/><circle class="turn" cx="46" r="7"/></g>`
     );
   }).join("");
+  const open = (viewBox: string) => `<svg viewBox="${viewBox}" class="guitar" role="group" aria-label="${escape(bodyName ?? "Unknown body")}">`;
+  const photo = photos?.bodies.get(bodyName ?? "");
+  if (photo) {
+    const { top, strings } = photo;
+    const x = CENTER - PHOTO.centerX * PHOTO.unitsPerPixel;
+    const y = BRIDGE_Y - PHOTO.bridgeY * PHOTO.unitsPerPixel;
+    const box = [x, y, top.width * PHOTO.unitsPerPixel, top.height * PHOTO.unitsPerPixel].map((n) => n.toFixed(1)).join(" ");
+    return `${open(box)}${photoAt(top, x, y)}${spots}<g class="strings">${strings ? photoAt(strings, x, y) : ""}</g></svg>`;
+  }
   return (
-    `<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" class="guitar" role="group" aria-label="${escape(bodyName ?? "Unknown body")}">` +
+    open(`0 0 ${WIDTH} ${HEIGHT}`) +
     `<g filter="url(#art-shadow)">${bodyLayers(look)}</g>${neck(look.shape === "banjo" ? 172 : 182)}${bridge(look)}${spots}` +
     `<g class="strings">${stringLines(-4, BRIDGE_Y, twelve)}</g></svg>`
   );
@@ -296,7 +325,9 @@ export function guitarSvg(bodyName: string | undefined, pickups: readonly StageP
 
 const thumbnails = new Map<string, string>();
 /** A small body for the row of choices. */
-export function bodyThumbnail(name: string): string {
+export function bodyThumbnail(name: string, photos: Photos | null): string {
+  const whole = photos?.bodies.get(name)?.whole;
+  if (whole) return `<img src="${whole.url}" alt="">`;
   let svg = thumbnails.get(name);
   if (svg === undefined) {
     const look = lookOf(name);
@@ -306,8 +337,8 @@ export function bodyThumbnail(name: string): string {
   return svg;
 }
 
-export function pickupThumbnail(name: string): string {
-  return `<svg viewBox="-46 -18 92 36" aria-hidden="true">${pickupArt(name)}</svg>`;
+export function pickupThumbnail(name: string, photos: Photos | null): string {
+  return `<svg viewBox="-46 -18 92 36" aria-hidden="true">${pickupPicture(name, photos)}</svg>`;
 }
 
 /** Colours shared by every drawing on the page. Add this to the page once. */

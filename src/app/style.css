@@ -112,6 +112,8 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .tile input { width: 100%; padding: 0.2rem; font-size: inherit; text-align: center; }
 .tile .art { display: block; width: 100%; }
 .tile svg { display: block; width: 100%; filter: drop-shadow(0 0 0.7px var(--rim)) drop-shadow(0 0 0.5px var(--rim)); }
+/* The body end of a whole guitar. */
+.bodies img { display: block; width: 100%; height: 6rem; object-fit: cover; object-position: bottom; filter: drop-shadow(0 0 0.7px var(--rim)) drop-shadow(0 0 0.5px var(--rim)); }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .card .tile { width: 100%; flex: 1; }

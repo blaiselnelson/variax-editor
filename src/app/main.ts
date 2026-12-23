@@ -14,7 +14,8 @@ import { WorkbenchFile } from "../editor/workbench-preset";
 import { GuitarPreset } from "../editor/guitar-preset";
 import { EditorView } from "./editor-view";
 import { LABELS_KEY } from "./labels";
-import { SavedTexts, savedSounds, saveSounds } from "./storage";
+import { readPhotos } from "./photos";
+import { SavedTexts, savedSounds, savedWorkbenchFile, saveSounds, saveWorkbenchFile } from "./storage";
 import { THEME_KEY, setUpThemeSwitch } from "./theme";
 import { TUNINGS_KEY } from "./tunings";
 import { setUpUpdateNotice } from "./update-notice";
@@ -208,10 +209,15 @@ async function openFile(file: File): Promise<void> {
     const data = new Uint8Array(await file.arrayBuffer());
     if (SoundLibrary.recognises(data)) {
       const library = new SoundLibrary(data);
-      const kept = await keepSounds(library);
+      const photos = readPhotos(data);
+      editor.showPhotos(photos);
+      const kept = (await keepSounds(library)) && (await saveWorkbenchFile(data).then(
+        () => true,
+        (error) => (note(`saving pictures: ${String(error)}`), false),
+      ));
       setStatus(
         `Loaded ${library.bodies.length} bodies and ${library.pickups.length} pickups from Workbench HD. ` +
-          "You can now use them in a backup. " +
+          (photos.bodies.size ? "The editor now shows its pictures too, and you can use the sounds in a backup. " : "You can now use them in a backup. ") +
           (kept ? "They are kept on this computer for next time." : "They couldn't be kept, so load the file again next time."),
       );
       return;
@@ -240,6 +246,8 @@ async function restore(showTheme: () => void): Promise<void> {
   editor.render();
   const sounds = await savedSounds();
   if (sounds) editor.addSounds(sounds);
+  const file = await savedWorkbenchFile();
+  if (file) editor.showPhotos(readPhotos(file));
 }
 
 function saveCopy(): void {

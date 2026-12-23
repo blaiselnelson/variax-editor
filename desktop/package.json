@@ -1,7 +1,7 @@
 {
   "name": "variax-editor-desktop",
   "productName": "Variax Editor",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Variax Editor as a Mac app",
   "license": "MIT",
   "private": true,

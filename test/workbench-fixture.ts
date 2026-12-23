@@ -67,7 +67,7 @@ export function firmwareFile(presets: readonly Uint8Array[], product = 0x70005):
 }
 
 /** A sound file with noise for sounds. The real one doesn't pad odd-length chunks. */
-export function soundFile(change: (words: number[], id: number) => number[] = (words) => words): Uint8Array {
+export function soundFile(change: (words: number[], id: number) => number[] = (words) => words, picture: number[] = [1, 2, 3]): Uint8Array {
   const raw = (id: string, data: number[]) => [...ascii(id), ...u32(data.length), ...data];
   const record = ({ workbenchId, code, name }: PartName, length: number, codeAt: number) => {
     const words = Array.from({ length }, (_, i) => (workbenchId * (i + 3)) & 0xffffff);
@@ -76,7 +76,7 @@ export function soundFile(change: (words: number[], id: number) => number[] = (w
     const data = change(words, workbenchId).flatMap((w) => u32(w).reverse());
     const info = raw("MINF", [...u32(workbenchId), ...ascii(name), 0]);
     const model = raw("MDAT", [...u32(data.length), ...u32(data.length), ...Array(8).fill(0), ...data]);
-    return raw("LIST", [...ascii("MDEF"), ...info, ...model, ...raw("IMAG", [1, 2, 3])]);
+    return raw("LIST", [...ascii("MDEF"), ...info, ...model, ...["IMGE", "IMGP", ...(length > 1000 ? ["IMGS"] : [])].flatMap((id) => raw(id, picture))]);
   };
   const records = [...BODIES.map((p) => record(p, 1092, 1069)), ...PICKUPS.map((p) => record(p, 30, 0))];
   const about = raw("AINF", [...Array(16).fill(0), ...ascii("Test"), 0]);

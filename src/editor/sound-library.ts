@@ -5,7 +5,7 @@
  */
 import { PITCH_SHIFT_FLAGS, WORD } from "../protocol/preset";
 import { BODIES, PICKUPS, type PartName } from "./catalog";
-import { isContainer, latin1, parseChunks, type Chunk } from "./iff";
+import { isContainer, latin1, parseChunks, type Leaf } from "./iff";
 import type { GuitarPart, GuitarPreset } from "./guitar-preset";
 import { PITCH_FILTERS } from "./pitch-filters";
 
@@ -14,22 +14,31 @@ const PICKUP_WORDS = 30;
 const MODEL_HEADER = 16;
 const DAMAGED = "This Workbench HD sound file is damaged or from an unknown version.";
 
-/** The model data of each MDEF record, by Workbench HD number. */
-function readModels(file: Uint8Array): Map<number, number[]> {
+/** What the file has about each body and pickup, by Workbench HD number and then by kind of data. */
+export function modelRecords(file: Uint8Array): Map<number, Map<string, Uint8Array>> {
   const [root] = parseChunks(file, { padded: false });
   if (!isContainer(root, "WB2A")) throw new Error(DAMAGED);
-  const models = new Map<number, number[]>();
+  const records = new Map<number, Map<string, Uint8Array>>();
   for (const record of root.children) {
     if (!isContainer(record, "MDEF")) continue;
-    const leaf = (id: string) => record.children.find((c): c is Exclude<Chunk, { children: unknown }> => c.id === id && !isContainer(c));
-    const info = leaf("MINF")?.data;
-    const model = leaf("MDAT")?.data;
-    if (!info || info.length < 4 || !model || model.length < MODEL_HEADER) continue;
+    const parts = new Map(record.children.filter((c): c is Leaf => !isContainer(c)).map((c) => [c.id, c.data]));
+    const info = parts.get("MINF");
+    if (info && info.length >= 4) records.set(new DataView(info.buffer, info.byteOffset).getUint32(0), parts);
+  }
+  return records;
+}
+
+/** The sound data of each body and pickup, by Workbench HD number. */
+function readModels(file: Uint8Array): Map<number, number[]> {
+  const models = new Map<number, number[]>();
+  for (const [id, parts] of modelRecords(file)) {
+    const model = parts.get("MDAT");
+    if (!model || model.length < MODEL_HEADER) continue;
     const packed = model[8] !== 0 || model[9] !== 0; // encrypted or compressed: never seen
     if (packed) continue;
     const view = new DataView(model.buffer, model.byteOffset + MODEL_HEADER, model.length - MODEL_HEADER);
     const words = Array.from({ length: Math.floor(view.byteLength / 4) }, (_, i) => view.getUint32(i * 4, true));
-    models.set(new DataView(info.buffer, info.byteOffset).getUint32(0), words);
+    models.set(id, words);
   }
   return models;
 }

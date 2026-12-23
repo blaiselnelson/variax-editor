@@ -14,6 +14,7 @@ import { noteName } from "../protocol/models";
 import { button, checkbox, choice, drawing, field, knob, make, numberInput, stringLane, table } from "./controls";
 import { bodyThumbnail, guitarSvg, pickupThumbnail } from "./guitar-art";
 import { LABEL_LENGTH, type Labels } from "./labels";
+import type { Photos } from "./photos";
 import { movablePickup } from "./movable-pickup";
 import { BUILT_IN_TUNINGS, findTuning, type Tuning } from "./tunings";
 
@@ -38,6 +39,8 @@ export interface PresetActions {
   rename(name: string): void;
   show(view: Partial<FormView>): void;
   select(index: number): void;
+  /** null without the user's Workbench HD file. */
+  photos: Photos | null;
   labels: Labels;
   setLabel(name: string, label: string): void;
   /** The user's own. */
@@ -186,7 +189,7 @@ function stage(preset: EditablePreset, view: FormView, actions: PresetActions, c
     ...settings.pickups[i]!,
     selected: view.tab === "pickups" && view.pickup === i,
   }));
-  const picture = drawing("picture", guitarSvg(preset.body?.name, pickups, settings.pitchShiftOn));
+  const picture = drawing("picture", guitarSvg(preset.body?.name, pickups, settings.pitchShiftOn, actions.photos));
   pickups.forEach((pickup, i) => {
     const spot = picture.querySelector<SVGGElement>(`#spot-${i}`)!;
     const select = () => actions.show({ tab: "pickups", pickup: i });
@@ -220,7 +223,7 @@ function bodyRow(doc: EditorDocument, preset: EditablePreset, view: FormView, ac
     "div",
     { id: "bodies", className: "picker bodies", role: "group", ariaLabel: "Bodies" },
     ...doc.bodies.map((part) =>
-      partTile(`body-${part.id}`, part, bodyThumbnail(part.name), part.id === preset.body?.id, view, actions, () =>
+      partTile(`body-${part.id}`, part, bodyThumbnail(part.name, actions.photos), part.id === preset.body?.id, view, actions, () =>
         actions.change((current) => current.withBody(part))),
     ),
   );
@@ -244,7 +247,7 @@ function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView
       "div",
       { className: on ? "card" : "card off" },
       choice(`pickup-${i}`, "tile", i === selected, () => actions.show({ pickup: i }),
-        make("strong", {}, label), drawing("art", pickupThumbnail(part?.name ?? UNKNOWN_PART)), partLabel(part, actions)),
+        make("strong", {}, label), drawing("art", pickupThumbnail(part?.name ?? UNKNOWN_PART, actions.photos)), partLabel(part, actions)),
       make("label", {}, checkbox(`pickup-${i}-on`, `${label} pickup on`, on, (next) => changePickup(change, i, { on: next })), "On"),
     );
   });
@@ -281,7 +284,7 @@ function pickupPanel(doc: EditorDocument, preset: EditablePreset, view: FormView
         "div",
         { id: "pickup-parts", className: "picker parts", role: "group", ariaLabel: `${label} pickup model` },
         ...doc.pickups.map((part) =>
-          partTile(`part-${part.id}`, part, pickupThumbnail(part.name), part.id === preset.pickups[selected]?.id, view, actions, () =>
+          partTile(`part-${part.id}`, part, pickupThumbnail(part.name, actions.photos), part.id === preset.pickups[selected]?.id, view, actions, () =>
             actions.change((current) => current.withPickup(selected, part))),
         ),
       ),
