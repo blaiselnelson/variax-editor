@@ -73,7 +73,9 @@ await clickMenu("untested-storing");
 await until("storing stays off when the warning is cancelled", async () =>
   (await asked()) === 1 && !(await isTicked("untested-storing")) && !(await seen("#writes-on")()));
 await clickMenu("demo");
-await until("the simulated guitar can be chosen", seen("#simulated"));
+await clickMenu("demo");
+await clickMenu("demo");
+await until("the simulated guitar can be chosen, also in a hurry", async () => (await seen("#simulated")()) && (await isTicked("demo")));
 await answerDialogs(1);
 await clickMenu("untested-storing");
 await until("storing is on after accepting the warning", async () => (await isTicked("untested-storing")) && (await seen("#writes-on")()));
