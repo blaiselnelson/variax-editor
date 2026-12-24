@@ -20,6 +20,10 @@ const isVariaxInterface = (device) => device.vendorId === 0x0e41 && device.produ
 const options = { "untested-storing": false, demo: false };
 /** @type {BrowserWindow | null} */
 let window = null;
+/** How many times a page was asked for. */
+let loads = 0;
+/** Done when no page is loading. */
+let loading = Promise.resolve();
 /** What boot.js offers: which version this is, and how to install another. */
 let program;
 /** What the page should say about versions: `{ kind, version, url }`. */
@@ -32,10 +36,21 @@ function readOptions() {
   Menu.setApplicationMenu(buildMenu());
 }
 
+/**
+ * One page at a time: Electron sometimes ignores a page that is asked for while
+ * another is starting. When several are waiting, only the last one matters.
+ */
 function loadPage(wanted) {
-  const search = Object.keys(wanted).filter((name) => wanted[name]).join("&");
-  // Fails when the user chooses to keep their unsaved changes. The page then stays as it was.
-  return window.loadFile(PAGE, { search }).catch(() => {}).finally(readOptions);
+  Object.assign(options, wanted); // the menu may be used again before the page is there
+  const load = ++loads;
+  loading = loading.then(async () => {
+    if (load !== loads || !window) return;
+    const search = Object.keys(options).filter((name) => options[name]).join("&");
+    // Fails when the user chooses to keep their unsaved changes. The page then stays as it was.
+    await window.loadFile(PAGE, { search }).catch(() => {});
+    if (load === loads) readOptions();
+  });
+  return loading;
 }
 
 /** The page shows the notice, so that it never covers anything or interrupts work. */
@@ -108,7 +123,7 @@ async function setOption(name, on) {
       defaultId: 0,
       cancelId: 0,
     });
-    if (response !== 1) return readOptions(); // unticks the menu item
+    if (response !== 1) return Menu.setApplicationMenu(buildMenu()); // unticks the menu item
   }
   await loadPage({ ...options, [name]: on });
 }

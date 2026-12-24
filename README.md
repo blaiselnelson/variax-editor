@@ -71,9 +71,11 @@ get them back, open a backup from another owner, or Line 6's firmware file for t
 James Tyler Variax (`.vxf`). The app only reads the 60 factory presets from that
 file. It never sends firmware to a guitar.
 
-If you do have Workbench HD, opening its `WB2Base.ast` file adds all its sounds.
-It is in the program's `Contents/Resources`. Don't share that file or your
-backups in public: the sounds in them belong to Line 6.
+If you do have Workbench HD, opening its `WB2Base.ast` file once adds all its
+sounds, and shows its photos of the guitars and pickups instead of the drawings.
+It is in the program's `Contents/Resources`. The app keeps a copy on your
+computer, which updates leave alone. Don't share that file, your backups or
+screenshots with those photos in public: they belong to Line 6.
 
 To read a guitar you need the Mac app, or Chrome or Edge on a computer (Safari and Firefox
 can't reach USB devices), and the Line 6 Variax USB Interface. No Line 6 software or driver is

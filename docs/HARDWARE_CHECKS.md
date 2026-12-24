@@ -47,7 +47,8 @@ These only need a computer with Workbench HD installed.
 
 Done, with the files from a real copy:
 
-- `WB2Base.ast` loads 24 bodies and 34 pickups.
+- `WB2Base.ast` loads 24 bodies and 34 pickups, and pictures of all of them. They
+  are still there after a restart and after the app's page is replaced.
 - `FactoryPresets.bun` shows 60 presets with sensible names and settings, and an
   unchanged copy is identical.
 - All 60 turn into guitar presets with a good checksum and the same settings,

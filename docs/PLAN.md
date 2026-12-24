@@ -20,6 +20,8 @@ Workbench HD must be able to do all of it.
   only works while the repository is public. It installs signed updates itself.
 - **Nothing from Line 6 is included.** No artwork, firmware or factory sounds.
   The guitars are original drawings, in `src/app/guitar-art.ts`.
+  A user who opens their own `WB2Base.ast` sees its photos instead
+  (`src/app/photos.ts`). They stay on that computer.
 - **The layout follows Workbench HD:** presets on the left, the guitar with its
   pickups or strings beside it, bodies below, then the knobs.
 
@@ -69,8 +71,9 @@ ways this project can offer, best available first:
 Putting all 60 factory presets back also needs storing outside the Custom banks,
 which stays blocked until storing has been tested.
 
-`WB2Base.ast` from Workbench HD is an optional shortcut. The sounds belong to
-Line 6: never add them, from any source, to this project.
+`WB2Base.ast` from Workbench HD is an optional shortcut. The sounds and
+pictures belong to Line 6: never add them, from any source, to this project,
+including its tests and screenshots.
 
 Workbench HD also has these, and this app doesn't yet:
 

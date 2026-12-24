@@ -3,8 +3,8 @@ import { SoundLibrary, type Sounds } from "../editor/sound-library";
 
 const STORE = "files";
 const SOUNDS = "sounds";
-/** Version 0.3.1 kept a whole Workbench HD file instead. */
-const OLD_FILE = "WB2Base.ast";
+/** The user's Workbench HD file, for its pictures. Version 0.3.1 kept its sounds only here. */
+const WORKBENCH_FILE = "WB2Base.ast";
 
 function finished<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -72,6 +72,14 @@ export async function saveSounds(sounds: Sounds): Promise<void> {
 
 export async function savedSounds(): Promise<Sounds | null> {
   const store = await openStore("readonly");
-  const [sounds, file] = await Promise.all([finished(store.get(SOUNDS)), finished(store.get(OLD_FILE))]);
+  const [sounds, file] = await Promise.all([finished(store.get(SOUNDS)), finished(store.get(WORKBENCH_FILE))]);
   return sounds ?? (file ? new SoundLibrary(file) : null);
+}
+
+export async function saveWorkbenchFile(file: Uint8Array): Promise<void> {
+  await put(file, WORKBENCH_FILE);
+}
+
+export async function savedWorkbenchFile(): Promise<Uint8Array | null> {
+  return (await finished((await openStore("readonly")).get(WORKBENCH_FILE))) ?? null;
 }
